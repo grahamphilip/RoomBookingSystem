@@ -3,6 +3,8 @@
 @custom-variant dark (&:is(.dark *));
 
 html, body, #root {
+  width: 100%;
+  min-height: 100vh;
   max-width: 100vw;
   overflow-x: hidden;
   margin: 0;
@@ -11,7 +13,7 @@ html, body, #root {
 }
 
 #root {
-  text-align: center;
+  text-align: left;
 }
 @keyframes bounce-short {
   0%, 100% { transform: translateY(0); }

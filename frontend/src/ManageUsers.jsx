@@ -359,7 +359,6 @@ function ManageUsers({ onGoBack }) {
                 </div>
 
                 <div className="flex justify-start items-center gap-4 md:gap-8 mb-6">
-                    <h2 className="text-lg md:text-xl font-bold text-slate-800">Invite users:</h2>
                     <button
                         onClick={() => setIsInviteModalOpen(true)}
                         className="flex items-center gap-2 bg-blue-600 text-white px-4 md:px-6 py-2.5 md:py-3 rounded-xl md:rounded-2xl font-black text-[11px] md:text-[12px] tracking-widest uppercase shadow-lg shadow-blue-200 hover:bg-blue-700 hover:-translate-y-0.5 transition-all"
