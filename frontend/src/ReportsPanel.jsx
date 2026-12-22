@@ -9,6 +9,7 @@ import {
 } from 'recharts';
 import fetchData from './DAL/FetchData'; 
 import { validateDate, validateDateRange, validateSearchTerm } from './lib/validation.js';
+import { BRAND_COLORS } from './theme/colors';
 
 // --- SECURITY: CSV Formula Injection Prevention ---
 const sanitizeCSV = (value) => {
@@ -23,15 +24,15 @@ const sanitizeCSV = (value) => {
 // --- HELPER: Calculate duration in decimal hours ---
 const calculateDuration = (start, end) => {
     if (!start || !end) return 0;
-    const [startHour, startMin] = start.split(':').map(Number);
-    const [endHour, endMin] = end.split(':').map(Number);
+    const [startHour, startMin] = start.split(': ').map(Number);
+    const [endHour, endMin] = end.split(': ').map(Number);
     const duration = (endHour + endMin / 60) - (startHour + startMin / 60);
     return duration > 0 ? duration : 0;
 };
 
 const formatDateKey = (d) => d.toISOString().split('T')[0];
 
-function ReportsPanel({ onGoBack }) {
+function ReportsPanel({ onGoBack, embedded = false }) {
     const [allBookings, setAllBookings] = useState([]);
     const [allRooms, setAllRooms] = useState([]);
     const [loading, setLoading] = useState(true);
@@ -44,7 +45,7 @@ function ReportsPanel({ onGoBack }) {
 
     // Room Table Search & Sorting
     const [roomSearch, setRoomSearch] = useState('');
-    const [sortField, setSortField] = useState('hours'); // 'name' | 'bookings' | 'hours' | 'capacity'
+    const [sortField, setSortField] = useState('hours'); //'name' |'bookings' |'hours' |'capacity'
     const [sortDirection, setSortDirection] = useState('desc');
 
     // Date range validation
@@ -218,7 +219,7 @@ function ReportsPanel({ onGoBack }) {
 
         filteredBookings.forEach(b => {
             if (!b.BookingStartTime) return;
-            const h = parseInt(b.BookingStartTime.split(':')[0], 10);
+            const h = parseInt(b.BookingStartTime.split(': ')[0], 10);
             const label = `${String(h).padStart(2, '0')}:00`;
             if (hours[label] !== undefined) {
                 hours[label] += 1;
@@ -331,7 +332,7 @@ function ReportsPanel({ onGoBack }) {
                 ];
             });
 
-            const csvContent = [headers.join(','), ...rows.map(row => row.join(','))].join('\n');
+            const csvContent = [headers.join(', '), ...rows.map(row => row.join(', '))].join('\n');
             const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
             const url = URL.createObjectURL(blob);
             const link = document.createElement('a');
@@ -344,32 +345,32 @@ function ReportsPanel({ onGoBack }) {
             document.body.removeChild(link);
             URL.revokeObjectURL(url);
         } catch (err) {
-            console.error("Export failed:", err);
+            console.error("Export failed: ", err);
             alert("An error occurred while generating the CSV export.");
         }
     };
 
     if (loading) {
         return (
-            <div className="min-h-screen bg-slate-50 flex flex-col items-center justify-center text-slate-500">
-                <div className="w-8 h-8 border-2 border-slate-300 border-t-blue-600 rounded-full animate-spin mb-3"></div>
-                <p className="font-semibold text-sm">Loading reports...</p>
+            <div className={`${embedded ? 'py-24 bg-surface-0 rounded-2xl border border-border-200' : 'min-h-screen bg-surface-50'} flex flex-col items-center justify-center text-text-500`}>
+                <div className="w-8 h-8 border-2 border-border-200 border-t-brand-600 rounded-full animate-spin mb-3"></div>
+                <p className="font-medium text-sm">Loading reports...</p>
             </div>
         );
     }
 
     if (error) {
         return (
-            <div className="min-h-screen bg-slate-50 p-6 md:p-10 flex justify-center">
-                <div className="bg-white border border-red-200 rounded-2xl p-6 flex items-start gap-4 max-w-lg w-full shadow-sm">
-                    <AlertCircle className="text-red-600 mt-0.5 shrink-0" size={20} />
+            <div className={`${embedded ? 'py-8' : 'min-h-screen bg-surface-50 p-6 md:p-10'} flex justify-center`}>
+                <div className="bg-surface-0 border border-danger-border rounded-2xl p-6 flex items-start gap-4 max-w-lg w-full">
+                    <AlertCircle className="text-danger-text mt-0.5 shrink-0" size={20} />
                     <div>
-                        <h3 className="text-slate-900 font-bold text-base">Error Loading Reports</h3>
-                        <p className="text-slate-600 text-sm mt-1 leading-relaxed">{error}</p>
-                        {onGoBack && (
+                        <h3 className="text-text-900 font-bold text-base">Error Loading Reports</h3>
+                        <p className="text-text-700 text-sm mt-1 leading-relaxed">{error}</p>
+                        {!embedded && onGoBack && (
                             <button
                                 onClick={onGoBack}
-                                className="mt-4 px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg text-xs font-bold transition-colors"
+                                className="mt-4 px-4 py-2 bg-surface-100 hover:bg-border-200 text-text-700 rounded-lg text-xs font-semibold transition-colors"
                             >
                                 Back to Admin
                             </button>
@@ -381,17 +382,17 @@ function ReportsPanel({ onGoBack }) {
     }
 
     return (
-        <div className="min-h-screen bg-slate-50 p-4 md:p-8 font-sans w-full max-w-[100vw] overflow-x-hidden">
-            <div className="max-w-6xl mx-auto space-y-6">
+        <div className={embedded ? "w-full space-y-5" : "min-h-screen bg-surface-50 p-4 md:p-8 font-sans w-full max-w-[100vw] overflow-x-hidden"}>
+            <div className={embedded ? "w-full space-y-5" : "max-w-7xl mx-auto space-y-5"}>
 
                 {/* Back navigation */}
-                {onGoBack && (
+                {!embedded && onGoBack && (
                     <div>
                         <button
                             onClick={onGoBack}
-                            className="group inline-flex items-center gap-2 text-sm font-semibold text-slate-500 hover:text-slate-900 transition-colors"
+                            className="group inline-flex items-center gap-2 text-sm font-semibold text-text-500 hover:text-brand-600 transition-colors"
                         >
-                            <div className="p-2 rounded-lg bg-white border border-slate-200 group-hover:border-slate-300 shadow-sm">
+                            <div className="p-2 rounded-lg bg-surface-0 border border-border-200 group-hover:border-brand-200 group-hover:bg-brand-50 transition-colors">
                                 <ArrowLeft size={16} />
                             </div>
                             Back to Admin
@@ -399,23 +400,23 @@ function ReportsPanel({ onGoBack }) {
                     </div>
                 )}
 
-                {/* Header & Controls Bar */}
-                <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+                {/* Controls Bar */}
+                <div className="bg-brand-50/80 p-4 rounded-2xl border border-brand-200 flex flex-col md:flex-row md:items-center md:justify-between gap-4">
                     <div>
-                        <h1 className="text-2xl font-black text-slate-900 tracking-tight">Room Booking Reports</h1>
-                        <p className="text-slate-500 text-sm mt-0.5">Overview of room utilization, demand hours, and booking volume.</p>
+                        <h2 className="text-base font-bold text-brand-700 tracking-tight">Booking Analytics</h2>
+                        <p className="text-text-500 text-xs mt-0.5">Room utilization, demand hours, and booking volume.</p>
                     </div>
 
                     {/* Period selector & Export */}
                     <div className="flex flex-wrap items-center gap-2">
                         {/* Preset pills */}
-                        <div className="inline-flex bg-slate-100 p-1 rounded-xl border border-slate-200 text-xs font-bold">
+                        <div className="inline-flex bg-surface-0 p-1 rounded-xl border border-brand-200 text-xs font-bold">
                             <button
                                 onClick={() => handlePresetChange('7d')}
                                 className={`px-3 py-1.5 rounded-lg transition-all ${
                                     preset === '7d' 
-                                        ? 'bg-white text-slate-900 shadow-sm' 
-                                        : 'text-slate-600 hover:text-slate-900'
+                                        ? 'bg-brand-600 text-white' 
+                                        : 'text-text-700 hover:bg-brand-50'
                                 }`}
                             >
                                 7 Days
@@ -424,8 +425,8 @@ function ReportsPanel({ onGoBack }) {
                                 onClick={() => handlePresetChange('30d')}
                                 className={`px-3 py-1.5 rounded-lg transition-all ${
                                     preset === '30d' 
-                                        ? 'bg-white text-slate-900 shadow-sm' 
-                                        : 'text-slate-600 hover:text-slate-900'
+                                        ? 'bg-brand-600 text-white' 
+                                        : 'text-text-700 hover:bg-brand-50'
                                 }`}
                             >
                                 30 Days
@@ -434,8 +435,8 @@ function ReportsPanel({ onGoBack }) {
                                 onClick={() => handlePresetChange('90d')}
                                 className={`px-3 py-1.5 rounded-lg transition-all ${
                                     preset === '90d' 
-                                        ? 'bg-white text-slate-900 shadow-sm' 
-                                        : 'text-slate-600 hover:text-slate-900'
+                                        ? 'bg-brand-600 text-white' 
+                                        : 'text-text-700 hover:bg-brand-50'
                                 }`}
                             >
                                 90 Days
@@ -444,8 +445,8 @@ function ReportsPanel({ onGoBack }) {
                                 onClick={() => handlePresetChange('all')}
                                 className={`px-3 py-1.5 rounded-lg transition-all ${
                                     preset === 'all' 
-                                        ? 'bg-white text-slate-900 shadow-sm' 
-                                        : 'text-slate-600 hover:text-slate-900'
+                                        ? 'bg-brand-600 text-white' 
+                                        : 'text-text-700 hover:bg-brand-50'
                                 }`}
                             >
                                 All Time
@@ -454,8 +455,8 @@ function ReportsPanel({ onGoBack }) {
                                 onClick={() => setPreset('custom')}
                                 className={`px-3 py-1.5 rounded-lg transition-all ${
                                     preset === 'custom' 
-                                        ? 'bg-white text-slate-900 shadow-sm' 
-                                        : 'text-slate-600 hover:text-slate-900'
+                                        ? 'bg-brand-600 text-white' 
+                                        : 'text-text-700 hover:bg-brand-50'
                                 }`}
                             >
                                 Custom
@@ -466,7 +467,7 @@ function ReportsPanel({ onGoBack }) {
                         <button
                             onClick={handleExportCSV}
                             disabled={filteredBookings.length === 0 || !!dateRangeError}
-                            className="inline-flex items-center gap-2 px-4 py-2 bg-slate-900 text-white rounded-xl text-xs font-bold hover:bg-slate-800 disabled:opacity-40 transition-colors shadow-sm"
+                            className="inline-flex items-center gap-2 px-4 py-2 bg-brand-600 text-white rounded-xl text-xs font-bold hover:bg-brand-700 disabled:opacity-40 transition-colors"
                             title="Export current view to CSV"
                         >
                             <Download size={14} />
@@ -477,31 +478,31 @@ function ReportsPanel({ onGoBack }) {
 
                 {/* Custom Date Inputs (only when Custom is active) */}
                 {preset === 'custom' && (
-                    <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-sm flex flex-wrap items-center gap-4 animate-in fade-in duration-200">
+                    <div className="bg-surface-0 p-4 rounded-xl border border-border-200 flex flex-wrap items-center gap-4 animate-in fade-in duration-200">
                         <div className="flex items-center gap-2">
-                            <span className="text-xs font-bold text-slate-500 uppercase tracking-wider">From:</span>
+                            <span className="text-xs font-bold text-text-500 uppercase tracking-wider">From:</span>
                             <input
                                 type="date"
                                 value={startDate}
                                 onChange={(e) => setStartDate(e.target.value)}
-                                className={`px-3 py-1.5 rounded-lg border text-xs font-medium outline-none focus:ring-2 focus:ring-blue-500 ${
-                                    dateRangeError ? 'border-red-400 bg-red-50' : 'border-slate-200'
+                                className={`px-3 py-1.5 rounded-lg border text-xs font-medium text-text-900 outline-none focus:border-brand-500 ${
+                                    dateRangeError ? 'border-danger-text bg-danger-bg' : 'border-border-200 bg-surface-0'
                                 }`}
                             />
                         </div>
                         <div className="flex items-center gap-2">
-                            <span className="text-xs font-bold text-slate-500 uppercase tracking-wider">To:</span>
+                            <span className="text-xs font-bold text-text-500 uppercase tracking-wider">To:</span>
                             <input
                                 type="date"
                                 value={endDate}
                                 onChange={(e) => setEndDate(e.target.value)}
-                                className={`px-3 py-1.5 rounded-lg border text-xs font-medium outline-none focus:ring-2 focus:ring-blue-500 ${
-                                    dateRangeError ? 'border-red-400 bg-red-50' : 'border-slate-200'
+                                className={`px-3 py-1.5 rounded-lg border text-xs font-medium text-text-900 outline-none focus:border-brand-500 ${
+                                    dateRangeError ? 'border-danger-text bg-danger-bg' : 'border-border-200 bg-surface-0'
                                 }`}
                             />
                         </div>
                         {dateRangeError && (
-                            <span className="text-xs text-red-600 font-semibold">{dateRangeError}</span>
+                            <span className="text-xs text-danger-text font-semibold">{dateRangeError}</span>
                         )}
                     </div>
                 )}
@@ -509,54 +510,62 @@ function ReportsPanel({ onGoBack }) {
                 {/* KPI Summary Cards */}
                 <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
                     {/* 1. Total Bookings */}
-                    <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
+                    <div className="bg-surface-0 p-5 rounded-2xl border border-brand-200">
                         <div className="flex items-center justify-between">
-                            <span className="text-xs font-bold uppercase tracking-wider text-slate-400">Bookings</span>
-                            <Calendar size={18} className="text-slate-400" />
+                            <span className="text-xs font-bold uppercase tracking-wider text-text-500">Bookings</span>
+                            <span className="p-1.5 rounded-lg bg-brand-50 text-brand-600">
+                                <Calendar size={16} />
+                            </span>
                         </div>
                         <div className="mt-3">
-                            <span className="text-3xl font-black text-slate-900 tracking-tight">{kpi.totalBookings}</span>
-                            <span className="block text-xs text-slate-500 mt-1">in selected period</span>
+                            <span className="text-3xl font-black text-brand-700 tracking-tight">{kpi.totalBookings}</span>
+                            <span className="block text-xs text-text-500 mt-1">in selected period</span>
                         </div>
                     </div>
 
                     {/* 2. Total Hours */}
-                    <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
+                    <div className="bg-surface-0 p-5 rounded-2xl border border-brand-200">
                         <div className="flex items-center justify-between">
-                            <span className="text-xs font-bold uppercase tracking-wider text-slate-400">Total Hours</span>
-                            <Clock size={18} className="text-slate-400" />
+                            <span className="text-xs font-bold uppercase tracking-wider text-text-500">Total Hours</span>
+                            <span className="p-1.5 rounded-lg bg-brand-50 text-brand-600">
+                                <Clock size={16} />
+                            </span>
                         </div>
                         <div className="mt-3">
-                            <span className="text-3xl font-black text-slate-900 tracking-tight">{kpi.totalHours}</span>
-                            <span className="block text-xs text-slate-500 mt-1">{kpi.avgDuration} hrs avg per booking</span>
+                            <span className="text-3xl font-black text-brand-700 tracking-tight">{kpi.totalHours}</span>
+                            <span className="block text-xs text-text-500 mt-1">{kpi.avgDuration} hrs avg per booking</span>
                         </div>
                     </div>
 
                     {/* 3. Room Utilization */}
-                    <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
+                    <div className="bg-surface-0 p-5 rounded-2xl border border-brand-200">
                         <div className="flex items-center justify-between">
-                            <span className="text-xs font-bold uppercase tracking-wider text-slate-400">Active Rooms</span>
-                            <DoorOpen size={18} className="text-slate-400" />
+                            <span className="text-xs font-bold uppercase tracking-wider text-text-500">Active Rooms</span>
+                            <span className="p-1.5 rounded-lg bg-brand-50 text-brand-600">
+                                <DoorOpen size={16} />
+                            </span>
                         </div>
                         <div className="mt-3">
-                            <span className="text-3xl font-black text-slate-900 tracking-tight">
-                                {kpi.activeRoomsCount}<span className="text-lg text-slate-400 font-bold"> / {kpi.totalRoomsCount}</span>
+                            <span className="text-3xl font-black text-brand-700 tracking-tight">
+                                {kpi.activeRoomsCount}<span className="text-lg text-text-500 font-bold"> / {kpi.totalRoomsCount}</span>
                             </span>
-                            <span className="block text-xs text-slate-500 mt-1">{kpi.activePercentage}% of rooms utilized</span>
+                            <span className="block text-xs text-text-500 mt-1">{kpi.activePercentage}% of rooms utilized</span>
                         </div>
                     </div>
 
                     {/* 4. Most Booked Room */}
-                    <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
+                    <div className="bg-surface-0 p-5 rounded-2xl border border-brand-200">
                         <div className="flex items-center justify-between">
-                            <span className="text-xs font-bold uppercase tracking-wider text-slate-400">Busiest Room</span>
-                            <TrendingUp size={18} className="text-slate-400" />
+                            <span className="text-xs font-bold uppercase tracking-wider text-text-500">Busiest Room</span>
+                            <span className="p-1.5 rounded-lg bg-accent-50 text-accent-600">
+                                <TrendingUp size={16} />
+                            </span>
                         </div>
                         <div className="mt-3">
-                            <span className="text-xl font-black text-slate-900 truncate block tracking-tight">
+                            <span className="text-xl font-black text-text-900 truncate block tracking-tight">
                                 {kpi.topRoomName}
                             </span>
-                            <span className="block text-xs text-slate-500 mt-1">
+                            <span className="block text-xs text-text-500 mt-1">
                                 {kpi.topRoomHours} hrs booked
                             </span>
                         </div>
@@ -564,86 +573,86 @@ function ReportsPanel({ onGoBack }) {
                 </div>
 
                 {filteredBookings.length === 0 ? (
-                    <div className="bg-white border border-slate-200 rounded-2xl py-16 text-center text-slate-500 shadow-sm">
-                        <Calendar size={36} className="mx-auto text-slate-300 mb-3" />
-                        <h3 className="text-base font-bold text-slate-700">No bookings recorded for this period</h3>
-                        <p className="text-xs text-slate-400 mt-1">Try switching to 'All Time' or adjusting the date range.</p>
+                    <div className="bg-surface-0 border border-border-200 rounded-2xl py-16 text-center text-text-500">
+                        <Calendar size={36} className="mx-auto text-border-300 mb-3" />
+                        <h3 className="text-base font-bold text-text-700">No bookings recorded for this period</h3>
+                        <p className="text-xs text-text-500 mt-1">Try switching to'All Time' or adjusting the date range.</p>
                     </div>
                 ) : (
                     <>
                         {/* Charts Section: Hourly Demand & Day Distribution */}
                         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
                             {/* Peak Hours Chart */}
-                            <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
+                            <div className="bg-surface-0 p-5 rounded-2xl border border-border-200">
                                 <div className="mb-4">
-                                    <h3 className="text-sm font-bold text-slate-900 uppercase tracking-wider">Demand by Time of Day</h3>
-                                    <p className="text-xs text-slate-400 mt-0.5">Identifies peak hours and daily bottlenecks.</p>
+                                    <h3 className="text-sm font-bold text-text-900 uppercase tracking-wider">Demand by Time of Day</h3>
+                                    <p className="text-xs text-text-500 mt-0.5">Identifies peak hours and daily bottlenecks.</p>
                                 </div>
                                 <div className="h-64 w-full">
                                     <ResponsiveContainer width="100%" height="100%">
                                         <BarChart data={hourlyData} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
-                                            <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f1f5f9" />
+                                            <CartesianGrid strokeDasharray="3 3" vertical={false} stroke={BRAND_COLORS.border[200]} />
                                             <XAxis 
                                                 dataKey="time" 
                                                 axisLine={false} 
                                                 tickLine={false} 
-                                                tick={{ fontSize: 11, fill: '#64748b' }} 
+                                                tick={{ fontSize: 11, fill: BRAND_COLORS.text[500] }} 
                                             />
                                             <YAxis 
                                                 axisLine={false} 
                                                 tickLine={false} 
                                                 allowDecimals={false}
-                                                tick={{ fontSize: 11, fill: '#64748b' }} 
+                                                tick={{ fontSize: 11, fill: BRAND_COLORS.text[500] }} 
                                             />
                                             <Tooltip
-                                                cursor={{ fill: '#f8fafc' }}
+                                                cursor={{ fill: BRAND_COLORS.brand[50] }}
                                                 contentStyle={{
-                                                    backgroundColor: '#ffffff',
-                                                    border: '1px solid #e2e8f0',
+                                                    backgroundColor: BRAND_COLORS.surface[0],
+                                                    border: `1px solid ${BRAND_COLORS.border[200]}`,
                                                     borderRadius: '8px',
                                                     fontSize: '12px',
-                                                    boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.05)'
+                                                    color: BRAND_COLORS.text[900]
                                                 }}
                                             />
-                                            <Bar dataKey="count" name="Bookings" fill="#2563eb" radius={[4, 4, 0, 0]} />
+                                            <Bar dataKey="count" name="Bookings" fill={BRAND_COLORS.brand[600]} radius={[4, 4, 0, 0]} />
                                         </BarChart>
                                     </ResponsiveContainer>
                                 </div>
                             </div>
 
                             {/* Day of Week Breakdown */}
-                            <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
+                            <div className="bg-surface-0 p-5 rounded-2xl border border-border-200">
                                 <div className="mb-4">
-                                    <h3 className="text-sm font-bold text-slate-900 uppercase tracking-wider">Demand by Day of Week</h3>
-                                    <p className="text-xs text-slate-400 mt-0.5">Shows which days have open capacity.</p>
+                                    <h3 className="text-sm font-bold text-text-900 uppercase tracking-wider">Demand by Day of Week</h3>
+                                    <p className="text-xs text-text-500 mt-0.5">Shows which days have open capacity.</p>
                                 </div>
                                 <div className="h-64 w-full">
                                     <ResponsiveContainer width="100%" height="100%">
                                         <BarChart data={dayOfWeekData} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
-                                            <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f1f5f9" />
+                                            <CartesianGrid strokeDasharray="3 3" vertical={false} stroke={BRAND_COLORS.border[200]} />
                                             <XAxis 
                                                 dataKey="day" 
                                                 axisLine={false} 
                                                 tickLine={false} 
-                                                tick={{ fontSize: 11, fill: '#64748b' }} 
+                                                tick={{ fontSize: 11, fill: BRAND_COLORS.text[500] }} 
                                             />
                                             <YAxis 
                                                 axisLine={false} 
                                                 tickLine={false} 
                                                 allowDecimals={false}
-                                                tick={{ fontSize: 11, fill: '#64748b' }} 
+                                                tick={{ fontSize: 11, fill: BRAND_COLORS.text[500] }} 
                                             />
                                             <Tooltip
-                                                cursor={{ fill: '#f8fafc' }}
+                                                cursor={{ fill: BRAND_COLORS.brand[50] }}
                                                 contentStyle={{
-                                                    backgroundColor: '#ffffff',
-                                                    border: '1px solid #e2e8f0',
+                                                    backgroundColor: BRAND_COLORS.surface[0],
+                                                    border: `1px solid ${BRAND_COLORS.border[200]}`,
                                                     borderRadius: '8px',
                                                     fontSize: '12px',
-                                                    boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.05)'
+                                                    color: BRAND_COLORS.text[900]
                                                 }}
                                             />
-                                            <Bar dataKey="count" name="Bookings" fill="#475569" radius={[4, 4, 0, 0]} />
+                                            <Bar dataKey="count" name="Bookings" fill={BRAND_COLORS.brand[500]} radius={[4, 4, 0, 0]} />
                                         </BarChart>
                                     </ResponsiveContainer>
                                 </div>
@@ -653,14 +662,14 @@ function ReportsPanel({ onGoBack }) {
                         {/* Room Utilization Table & Most Active Organizers */}
                         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
                             {/* Room Utilization Table (2 columns on large screens) */}
-                            <div className="lg:col-span-2 bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden flex flex-col">
-                                <div className="p-5 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                            <div className="lg:col-span-2 bg-surface-0 rounded-2xl border border-border-200 overflow-hidden flex flex-col">
+                                <div className="p-5 border-b border-border-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                                     <div>
-                                        <h3 className="text-sm font-bold text-slate-900 uppercase tracking-wider">Room Utilization</h3>
-                                        <p className="text-xs text-slate-400 mt-0.5">Summary of hours booked per room.</p>
+                                        <h3 className="text-sm font-bold text-text-900 uppercase tracking-wider">Room Utilization</h3>
+                                        <p className="text-xs text-text-500 mt-0.5">Summary of hours booked per room.</p>
                                     </div>
                                     <div className="relative w-full sm:w-56">
-                                        <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+                                        <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-text-500" />
                                         <input
                                             type="text"
                                             value={roomSearch}
@@ -670,7 +679,7 @@ function ReportsPanel({ onGoBack }) {
                                                 const val = validateSearchTerm(e.target.value, 50);
                                                 if (val.isValid) setRoomSearch(val.value);
                                             }}
-                                            className="w-full pl-8 pr-3 py-1.5 rounded-lg border border-slate-200 text-xs font-medium outline-none focus:ring-2 focus:ring-blue-500 bg-slate-50"
+                                            className="w-full pl-8 pr-3 py-1.5 rounded-lg border border-border-200 text-xs font-medium text-text-900 placeholder:text-text-500 outline-none focus:border-brand-500 bg-surface-50 focus:bg-surface-0 transition-all"
                                         />
                                     </div>
                                 </div>
@@ -678,30 +687,30 @@ function ReportsPanel({ onGoBack }) {
                                 <div className="overflow-x-auto">
                                     <table className="w-full text-left border-collapse text-xs">
                                         <thead>
-                                            <tr className="bg-slate-50/75 border-b border-slate-200 text-slate-500 font-bold uppercase tracking-wider">
+                                            <tr className="bg-brand-50 border-b border-brand-200 text-brand-700 font-bold uppercase tracking-wider">
                                                 <th 
-                                                    className="py-3 px-4 cursor-pointer hover:text-slate-900 select-none"
+                                                    className="py-3 px-4 cursor-pointer hover:text-text-900 select-none"
                                                     onClick={() => handleSort('name')}
                                                 >
                                                     <div className="flex items-center gap-1">
                                                         Room
-                                                        <ArrowUpDown size={12} className="text-slate-400" />
+                                                        <ArrowUpDown size={12} className="text-text-500" />
                                                     </div>
                                                 </th>
                                                 <th 
-                                                    className="py-3 px-3 text-center cursor-pointer hover:text-slate-900 select-none"
+                                                    className="py-3 px-3 text-center cursor-pointer hover:text-text-900 select-none"
                                                     onClick={() => handleSort('capacity')}
                                                 >
                                                     Capacity
                                                 </th>
                                                 <th 
-                                                    className="py-3 px-3 text-right cursor-pointer hover:text-slate-900 select-none"
+                                                    className="py-3 px-3 text-right cursor-pointer hover:text-text-900 select-none"
                                                     onClick={() => handleSort('bookingsCount')}
                                                 >
                                                     Bookings
                                                 </th>
                                                 <th 
-                                                    className="py-3 px-3 text-right cursor-pointer hover:text-slate-900 select-none"
+                                                    className="py-3 px-3 text-right cursor-pointer hover:text-text-900 select-none"
                                                     onClick={() => handleSort('totalHours')}
                                                 >
                                                     Hours
@@ -709,42 +718,42 @@ function ReportsPanel({ onGoBack }) {
                                                 <th className="py-3 px-4 text-right">Share of Usage</th>
                                             </tr>
                                         </thead>
-                                        <tbody className="divide-y divide-slate-100">
+                                        <tbody className="divide-y divide-border-200">
                                             {displayRooms.length === 0 ? (
                                                 <tr>
-                                                    <td colSpan={5} className="py-8 text-center text-slate-400 italic">
+                                                    <td colSpan={5} className="py-8 text-center text-text-500 italic">
                                                         No rooms match your search.
                                                     </td>
                                                 </tr>
                                             ) : (
                                                 displayRooms.map((room) => (
-                                                    <tr key={room.name} className="hover:bg-slate-50/50 transition-colors">
-                                                        <td className="py-3 px-4 font-bold text-slate-800">
+                                                    <tr key={room.name} className="hover:bg-surface-50 transition-colors">
+                                                        <td className="py-3 px-4 font-bold text-text-900">
                                                             {room.name}
                                                             {room.location && (
-                                                                <span className="block font-normal text-[11px] text-slate-400">
+                                                                <span className="block font-normal text-[11px] text-text-500">
                                                                     {room.location}
                                                                 </span>
                                                             )}
                                                         </td>
-                                                        <td className="py-3 px-3 text-center text-slate-600 font-medium">
+                                                        <td className="py-3 px-3 text-center text-text-700 font-medium">
                                                             {room.capacity ? `${room.capacity}` : '—'}
                                                         </td>
-                                                        <td className="py-3 px-3 text-right font-semibold text-slate-700">
+                                                        <td className="py-3 px-3 text-right font-semibold text-text-700">
                                                             {room.bookingsCount}
                                                         </td>
-                                                        <td className="py-3 px-3 text-right font-black text-slate-900">
-                                                            {room.totalHours.toFixed(1)} <span className="font-normal text-slate-400 text-[10px]">hrs</span>
+                                                        <td className="py-3 px-3 text-right font-black text-text-900">
+                                                            {room.totalHours.toFixed(1)} <span className="font-normal text-text-500 text-[10px]">hrs</span>
                                                         </td>
                                                         <td className="py-3 px-4 text-right">
                                                             <div className="flex items-center justify-end gap-2">
-                                                                <div className="w-16 bg-slate-100 h-2 rounded-full overflow-hidden">
+                                                                <div className="w-16 bg-surface-100 h-2 rounded-full overflow-hidden">
                                                                     <div 
-                                                                        className="bg-blue-600 h-full rounded-full" 
+                                                                        className="bg-brand-600 h-full rounded-full" 
                                                                         style={{ width: `${Math.min(100, Math.round(room.shareOfUsage))}%` }}
                                                                     />
                                                                 </div>
-                                                                <span className="font-semibold text-slate-600 min-w-[32px] text-right">
+                                                                <span className="font-semibold text-text-700 min-w-[32px] text-right">
                                                                     {room.shareOfUsage.toFixed(0)}%
                                                                 </span>
                                                             </div>
@@ -758,30 +767,34 @@ function ReportsPanel({ onGoBack }) {
                             </div>
 
                             {/* Top Organizers (Right Column) */}
-                            <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 flex flex-col justify-between">
+                            <div className="bg-surface-0 rounded-2xl border border-border-200 p-5 flex flex-col justify-between">
                                 <div>
                                     <div className="mb-4">
-                                        <h3 className="text-sm font-bold text-slate-900 uppercase tracking-wider">Top Organizers</h3>
-                                        <p className="text-xs text-slate-400 mt-0.5">Staff with the most bookings in this period.</p>
+                                        <h3 className="text-sm font-bold text-text-900 uppercase tracking-wider">Top Organizers</h3>
+                                        <p className="text-xs text-text-500 mt-0.5">Staff with the most bookings in this period.</p>
                                     </div>
 
                                     {topUsers.length === 0 ? (
-                                        <p className="text-xs text-slate-400 italic py-6 text-center">No user bookings recorded.</p>
+                                        <p className="text-xs text-text-500 italic py-6 text-center">No user bookings recorded.</p>
                                     ) : (
                                         <div className="space-y-3">
                                             {topUsers.map((user, idx) => (
-                                                <div key={user.name} className="flex items-center justify-between p-2.5 rounded-xl bg-slate-50 border border-slate-100">
+                                                <div key={user.name} className="flex items-center justify-between p-2.5 rounded-xl bg-surface-50 border border-border-200">
                                                     <div className="flex items-center gap-2.5 overflow-hidden">
-                                                        <span className="w-5 h-5 rounded-full bg-slate-200 text-slate-700 text-[10px] font-bold flex items-center justify-center shrink-0">
+                                                        <span className={`w-5 h-5 rounded-full text-[10px] font-bold flex items-center justify-center shrink-0 ${
+                                                            idx === 0
+                                                                ? 'bg-accent-50 text-accent-600 border border-warning-border'
+                                                                : 'bg-brand-50 text-brand-600 border border-brand-200'
+                                                        }`}>
                                                             {idx + 1}
                                                         </span>
-                                                        <span className="text-xs font-bold text-slate-800 truncate">
+                                                        <span className="text-xs font-bold text-text-900 truncate">
                                                             {user.name}
                                                         </span>
                                                     </div>
                                                     <div className="text-right shrink-0">
-                                                        <span className="text-xs font-black text-slate-900">{user.bookings}</span>
-                                                        <span className="text-[10px] text-slate-400 ml-1">({user.hours.toFixed(1)}h)</span>
+                                                        <span className="text-xs font-black text-text-900">{user.bookings}</span>
+                                                        <span className="text-[10px] text-text-500 ml-1">({user.hours.toFixed(1)}h)</span>
                                                     </div>
                                                 </div>
                                             ))}
@@ -789,9 +802,9 @@ function ReportsPanel({ onGoBack }) {
                                     )}
                                 </div>
 
-                                <div className="mt-6 pt-4 border-t border-slate-100 text-[11px] text-slate-400 flex items-center justify-between">
+                                <div className="mt-6 pt-4 border-t border-border-200 text-[11px] text-text-500 flex items-center justify-between">
                                     <span>Data refreshed live from database</span>
-                                    <CheckCircle2 size={14} className="text-emerald-500 shrink-0" />
+                                    <CheckCircle2 size={14} className="text-success-text shrink-0" />
                                 </div>
                             </div>
                         </div>

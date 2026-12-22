@@ -1,13 +1,12 @@
 import React from 'react';
 
 /**
- * Tactical, sharp, opinionated Button component.
- * Avoids soft rounded-2xl buttons, diffuse drop-shadows, and purple gradients.
+ * Brand Button component using Forest Green primary actions and sage-tinted neutral controls.
  */
 export function Button({
   children,
-  variant = 'primary', // 'primary' | 'secondary' | 'outline' | 'ghost' | 'danger'
-  size = 'md',        // 'sm' | 'md' | 'lg'
+  variant = 'primary', //'primary' |'secondary' |'outline' |'ghost' |'danger'
+  size = 'md', //'sm' |'md' |'lg'
   isLoading = false,
   disabled = false,
   icon: Icon,
@@ -16,20 +15,20 @@ export function Button({
   onClick,
   ...props
 }) {
-  const baseStyles = "inline-flex items-center justify-center font-display font-medium tracking-tight border transition-all duration-150 active:translate-y-[1px] disabled:opacity-50 disabled:pointer-events-none focus:outline-none focus:ring-1 focus:ring-amber-500/50";
-  
+  const baseStyles = "inline-flex items-center justify-center font-semibold tracking-tight border transition-all duration-150 active:translate-y-[1px] disabled:opacity-50 disabled:pointer-events-none focus:outline-none";
+
   const variants = {
-    primary: "bg-amber-500 hover:bg-amber-400 text-slate-950 border-amber-400 shadow-[2px_2px_0px_rgba(0,0,0,0.9)] font-semibold",
-    secondary: "bg-[#161b22] hover:bg-[#21262d] text-slate-200 border-[#30363d] shadow-[2px_2px_0px_rgba(0,0,0,0.8)]",
-    outline: "bg-transparent hover:bg-[#161b22] text-slate-300 border-[#30363d] hover:border-[#444c56]",
-    ghost: "bg-transparent hover:bg-[#161b22] text-slate-400 hover:text-slate-200 border-transparent",
-    danger: "bg-red-950/80 hover:bg-red-900/90 text-red-200 border-red-800/80 shadow-[2px_2px_0px_rgba(0,0,0,0.8)]"
+    primary: "bg-brand-600 hover:bg-brand-700 text-white border-brand-600",
+    secondary: "bg-surface-0 hover:bg-surface-100 text-text-700 border-border-300",
+    outline: "bg-transparent hover:bg-brand-50 text-brand-500 border-brand-500 hover:text-brand-600",
+    ghost: "bg-transparent hover:bg-surface-100 text-text-700 hover:text-text-900 border-transparent",
+    danger: "bg-danger-text hover:bg-danger-text/90 text-white border-danger-text",
   };
 
   const sizes = {
-    sm: "px-3 py-1.5 text-xs rounded-sm gap-1.5",
-    md: "px-4 py-2 text-sm rounded-md gap-2",
-    lg: "px-6 py-3 text-base rounded-md gap-2.5"
+    sm: "px-3 py-1.5 text-xs rounded-md gap-1.5",
+    md: "px-4 py-2 text-sm rounded-lg gap-2",
+    lg: "px-6 py-3 text-base rounded-xl gap-2.5",
   };
 
   return (

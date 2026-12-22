@@ -1,15 +1,15 @@
 const STAFF_COLORS = [
-  'bg-blue-100 text-blue-800 border-blue-200',
-  'bg-emerald-100 text-emerald-800 border-emerald-200',
-  'bg-purple-100 text-purple-800 border-purple-200',
-  'bg-amber-100 text-amber-800 border-amber-200',
-  'bg-rose-100 text-rose-800 border-rose-200',
-  'bg-indigo-100 text-indigo-800 border-indigo-200',
-  'bg-teal-100 text-teal-800 border-teal-200',
+  'bg-brand-600 text-white border-brand-700',
+  'bg-brand-500 text-white border-brand-600',
+  'bg-accent-600 text-white border-accent-600',
+  'bg-success-text text-white border-success-text',
+  'bg-info-text text-white border-info-text',
+  'bg-warning-text text-white border-warning-text',
+  'bg-text-700 text-white border-text-900',
 ];
 
 export function getUserColour(userId) {
-  if (!userId) return 'bg-gray-100 text-gray-800 border-gray-200'; 
+  if (!userId) return 'bg-text-700 text-white border-text-900';
 
   let hash = 0;
   for (let i = 0; i < userId.length; i++) {

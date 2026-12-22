@@ -1,22 +1,25 @@
 import FetchData from '../DAL/FetchData';
 import { supabase } from '../supabaseClient';
+import { cacheFetch } from '../lib/cache';
 
 export default class TimeCalcs {
-  static async getTimeHeaders() {
-    let formattedTimePeriods = [];
-
+  static async getTimeHeaders(forceRefresh = false) {
     const orgID = await FetchData.loggedInOrgID();
-    console.log('FETCHING ORGID:', orgID)
-    const { data, error } = await supabase
-      .from('Organisation')
-      .select('*')
-      .eq('OrganisationID', orgID)
-      .single();
+    if (!orgID) return [];
 
-    if (error || !data) {
-      console.error('Error fetching organization data:', error);
-      return [];
-    }
+    return cacheFetch(`org:timeHeaders:${orgID}`, async () => {
+      let formattedTimePeriods = [];
+
+      const { data, error } = await supabase
+        .from('Organisation')
+        .select('IntervalDuration, StartTime, FinishTime, BreakStart, BreakEnd, LunchStart, LunchEnd')
+        .eq('OrganisationID', orgID)
+        .single();
+
+      if (error || !data) {
+        console.error('Error fetching organization data:', error);
+        return [];
+      }
 
     const timePeriods = [];
     const dateBase = "2025-01-01";
@@ -92,7 +95,7 @@ export default class TimeCalcs {
       formattedTimePeriods.push(`${timeOne} - ${timeTwo}`);
     }
 
-    console.log("Raw Time Points:", timePeriods);
-    return formattedTimePeriods;
+      return formattedTimePeriods;
+    }, 300, forceRefresh);
   }
 }

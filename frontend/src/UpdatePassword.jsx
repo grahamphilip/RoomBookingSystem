@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { supabase } from './supabaseClient'; // Adjust path if necessary
-import { Lock } from 'lucide-react';
+import { Lock, Building2 } from 'lucide-react';
 import { validatePassword } from './lib/validation';
 
 export default function UpdatePassword() {
@@ -46,40 +46,43 @@ export default function UpdatePassword() {
     };
 
     return (
-        <div className="flex h-screen w-screen items-center justify-center bg-gray-50 p-4">
-            <div className="w-full max-w-md bg-white rounded-xl shadow-lg p-8">
+        <div className="flex min-h-screen w-full items-center justify-center bg-surface-50 p-4">
+            <div className="w-full max-w-md bg-surface-0 border border-border-200 rounded-2xl p-8 animate-slide-up">
                 <div className="text-center mb-6">
-                    <h2 className="text-2xl font-bold text-gray-900">Set New Password</h2>
-                    <p className="text-sm text-gray-500 mt-2">Please enter your new secure password below.</p>
+                    <div className="w-11 h-11 rounded-xl bg-brand-600 text-white flex items-center justify-center mx-auto mb-4">
+                        <Building2 size={20} />
+                    </div>
+                    <h2 className="text-2xl font-bold text-text-900 tracking-tight">Set New Password</h2>
+                    <p className="text-sm text-text-500 mt-1">Choose a strong password for your account.</p>
                 </div>
 
                 <form onSubmit={handleUpdate} className="space-y-4">
-                    <div className="space-y-1">
-                        <label className="text-sm font-semibold text-gray-700 ml-1">New Password</label>
-                        <div className="flex items-center border rounded-lg bg-gray-50 focus-within:ring-2 focus-within:ring-blue-500 overflow-hidden px-3 py-2">
-                            <Lock size={18} className="text-gray-400 mr-2" />
+                    <div>
+                        <label className="block text-xs font-semibold text-text-700 mb-1.5">New Password</label>
+                        <div className="flex items-center border border-border-200 hover:border-border-300 rounded-lg bg-surface-0 focus-within:border-brand-500 overflow-hidden px-3.5 py-2.5 transition-all">
+                            <Lock size={16} className="text-text-500 mr-2.5 shrink-0" />
                             <input
                                 type="password"
                                 placeholder="••••••••"
                                 maxLength={100}
-                                className="bg-transparent outline-none w-full text-sm text-black"
+                                className="bg-transparent outline-none w-full text-sm text-text-900 placeholder:text-text-500"
                                 value={password}
                                 onChange={(e) => setPassword(e.target.value)}
                                 required
                             />
                         </div>
-                        <p className="text-[11px] text-gray-500 mt-1">Requires: 8+ chars, uppercase, lowercase, number, special character.</p>
+                        <p className="text-[11px] text-text-500 mt-1.5">Requires 8+ characters with uppercase, lowercase, number, and special character.</p>
                     </div>
 
-                    <div className="space-y-1">
-                        <label className="text-sm font-semibold text-gray-700 ml-1">Confirm New Password</label>
-                        <div className="flex items-center border rounded-lg bg-gray-50 focus-within:ring-2 focus-within:ring-blue-500 overflow-hidden px-3 py-2">
-                            <Lock size={18} className="text-gray-400 mr-2" />
+                    <div>
+                        <label className="block text-xs font-semibold text-text-700 mb-1.5">Confirm New Password</label>
+                        <div className="flex items-center border border-border-200 hover:border-border-300 rounded-lg bg-surface-0 focus-within:border-brand-500 overflow-hidden px-3.5 py-2.5 transition-all">
+                            <Lock size={16} className="text-text-500 mr-2.5 shrink-0" />
                             <input
                                 type="password"
                                 placeholder="••••••••"
                                 maxLength={100}
-                                className="bg-transparent outline-none w-full text-sm text-black"
+                                className="bg-transparent outline-none w-full text-sm text-text-900 placeholder:text-text-500"
                                 value={confirmPassword}
                                 onChange={(e) => setConfirmPassword(e.target.value)}
                                 required
@@ -88,7 +91,7 @@ export default function UpdatePassword() {
                     </div>
 
                     {status.message && (
-                        <div className={`p-3 rounded text-sm ${status.type === 'error' ? 'bg-red-50 text-red-600' : 'bg-green-50 text-green-600'}`}>
+                        <div className={`p-3 rounded-lg border text-xs font-semibold ${status.type === 'error' ? 'bg-danger-bg border-danger-border text-danger-text' : 'bg-success-bg border-success-border text-success-text'}`}>
                             {status.message}
                         </div>
                     )}
@@ -96,7 +99,7 @@ export default function UpdatePassword() {
                     <button
                         type="submit"
                         disabled={loading}
-                        className="w-full bg-blue-600 hover:bg-blue-700 text-white font-semibold py-2 px-4 rounded-lg transition-colors disabled:opacity-50"
+                        className="w-full bg-brand-600 hover:bg-brand-700 text-white text-sm font-semibold py-2.5 px-4 rounded-lg transition-colors disabled:opacity-50"
                     >
                         {loading ? 'Updating...' : 'Update Password'}
                     </button>

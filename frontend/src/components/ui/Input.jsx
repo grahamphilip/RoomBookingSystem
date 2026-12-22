@@ -1,8 +1,7 @@
 import React from 'react';
 
 /**
- * Sharp, high-contrast Input component.
- * Replaces white input boxes with dark ink inputs, hairline borders, clear typography.
+ * Clean, accessible Input, Select, and Textarea components aligned with the Forest Green & White palette.
  */
 export function Input({
   label,
@@ -18,25 +17,25 @@ export function Input({
   return (
     <div className="flex flex-col gap-1.5 w-full">
       {label && (
-        <label htmlFor={inputId} className="text-xs font-display font-medium tracking-wide uppercase text-slate-400">
+        <label htmlFor={inputId} className="text-xs font-semibold tracking-wide uppercase text-text-700">
           {label}
         </label>
       )}
       <div className="relative flex items-center w-full">
         {Icon && (
-          <div className="absolute left-3.5 text-slate-500 pointer-events-none flex items-center justify-center">
+          <div className="absolute left-3.5 text-text-500 pointer-events-none flex items-center justify-center">
             <Icon size={16} />
           </div>
         )}
         <input
           id={inputId}
           type={type}
-          className={`w-full bg-[#121721] text-slate-100 placeholder:text-slate-600 border border-[#21262d] rounded-md px-3.5 py-2.5 text-sm font-sans outline-none transition-all duration-150 focus:border-amber-500/80 focus:ring-1 focus:ring-amber-500/30 ${Icon ? 'pl-10' : ''} ${error ? 'border-red-500/80' : ''} ${className}`}
+          className={`w-full bg-surface-0 text-text-900 placeholder:text-text-500 border border-border-200 hover:border-border-300 rounded-lg px-3.5 py-2.5 text-sm font-sans outline-none transition-all duration-150 focus:border-brand-500 ${Icon ? 'pl-10' : ''} ${error ? 'border-danger-text' : ''} ${className}`}
           {...props}
         />
       </div>
       {error && (
-        <span className="text-[11px] font-sans text-red-400 tracking-tight flex items-center gap-1">
+        <span className="text-[11px] font-sans text-danger-text tracking-tight flex items-center gap-1">
           {error}
         </span>
       )}
@@ -58,26 +57,26 @@ export function Select({
   return (
     <div className="flex flex-col gap-1.5 w-full">
       {label && (
-        <label htmlFor={selectId} className="text-xs font-display font-medium tracking-wide uppercase text-slate-400">
+        <label htmlFor={selectId} className="text-xs font-semibold tracking-wide uppercase text-text-700">
           {label}
         </label>
       )}
       <div className="relative flex items-center w-full">
         {Icon && (
-          <div className="absolute left-3.5 text-slate-500 pointer-events-none flex items-center justify-center">
+          <div className="absolute left-3.5 text-text-500 pointer-events-none flex items-center justify-center">
             <Icon size={16} />
           </div>
         )}
         <select
           id={selectId}
-          className={`w-full bg-[#121721] text-slate-100 border border-[#21262d] rounded-md px-3.5 py-2.5 text-sm font-sans outline-none transition-all duration-150 focus:border-amber-500/80 focus:ring-1 focus:ring-amber-500/30 cursor-pointer ${Icon ? 'pl-10' : ''} ${error ? 'border-red-500/80' : ''} ${className}`}
+          className={`w-full bg-surface-0 text-text-900 border border-border-200 hover:border-border-300 rounded-lg px-3.5 py-2.5 text-sm font-sans outline-none transition-all duration-150 focus:border-brand-500 cursor-pointer ${Icon ? 'pl-10' : ''} ${error ? 'border-danger-text' : ''} ${className}`}
           {...props}
         >
           {children}
         </select>
       </div>
       {error && (
-        <span className="text-[11px] font-sans text-red-400 tracking-tight">
+        <span className="text-[11px] font-sans text-danger-text tracking-tight">
           {error}
         </span>
       )}
@@ -98,18 +97,18 @@ export function Textarea({
   return (
     <div className="flex flex-col gap-1.5 w-full">
       {label && (
-        <label htmlFor={areaId} className="text-xs font-display font-medium tracking-wide uppercase text-slate-400">
+        <label htmlFor={areaId} className="text-xs font-semibold tracking-wide uppercase text-text-700">
           {label}
         </label>
       )}
       <textarea
         id={areaId}
         rows={rows}
-        className={`w-full bg-[#121721] text-slate-100 placeholder:text-slate-600 border border-[#21262d] rounded-md px-3.5 py-2.5 text-sm font-sans outline-none transition-all duration-150 focus:border-amber-500/80 focus:ring-1 focus:ring-amber-500/30 resize-none ${error ? 'border-red-500/80' : ''} ${className}`}
+        className={`w-full bg-surface-0 text-text-900 placeholder:text-text-500 border border-border-200 hover:border-border-300 rounded-lg px-3.5 py-2.5 text-sm font-sans outline-none transition-all duration-150 focus:border-brand-500 resize-none ${error ? 'border-danger-text' : ''} ${className}`}
         {...props}
       />
       {error && (
-        <span className="text-[11px] font-sans text-red-400 tracking-tight">
+        <span className="text-[11px] font-sans text-danger-text tracking-tight">
           {error}
         </span>
       )}

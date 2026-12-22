@@ -5,13 +5,13 @@ import PopUp from './PopUps/popUpSignUp';
 import { useNavigate } from 'react-router-dom'
 import { supabase } from './supabaseClient'
 
-const INPUT_CONTAINER = "relative mb-1 w-full";
-const ICON_STYLE = "absolute left-3 top-1/2 -translate-y-1/2 text-gray-400";
+const INPUT_CONTAINER = "relative w-full";
+const ICON_STYLE = "absolute left-3.5 top-1/2 -translate-y-1/2 text-text-500";
 const INPUT_STYLE = `
-  w-full pl-10 pr-4 py-3 bg-white border border-gray-200
-  rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent
-  outline-none transition-all shadow-sm placeholder:text-gray-400
-  text-black caret-black
+  w-full pl-10 pr-4 py-2.5 bg-surface-0 border border-border-200 hover:border-border-300
+  rounded-lg focus:border-brand-500
+  outline-none transition-all text-sm placeholder:text-text-500
+  text-text-900 caret-brand-600
 `;
 
 function SignUp() {
@@ -43,7 +43,7 @@ function SignUp() {
             
             // Extract the secure org ID set during the invite to load departments
             const orgId = session?.user?.app_metadata?.organisation_id;
-            console.log("Extracted Org ID from Token:", orgId); // Check your console to verify this!
+            console.log("Extracted Org ID from Token: ", orgId); // Check your console to verify this!
             
             if (orgId) {
                 await getALlDepartments(orgId);
@@ -71,7 +71,7 @@ function SignUp() {
                 });
                 
                 if (error) {
-                    console.error("Invite token error:", error);
+                    console.error("Invite token error: ", error);
                     setPopupConfig({ isOpen: true, type: 'error', title: 'Invalid Link', message: 'This invite link has expired or is invalid.' });
                     return;
                 }
@@ -105,7 +105,7 @@ function SignUp() {
             setDepartments(data);
             setDeptLoading(false);
         } catch (error) {
-            console.error('Failed to load departments for Org ID:', organisationID, error);
+            console.error('Failed to load departments for Org ID: ', organisationID, error);
             setDeptLoading(false);
         }
     }
@@ -156,7 +156,7 @@ function SignUp() {
             });
 
         } catch (error) {
-            console.error("Signup error:", error);
+            console.error("Signup error: ", error);
             setPopupConfig({
                 isOpen: true,
                 type: 'error',
@@ -169,44 +169,44 @@ function SignUp() {
     }
     
     return (
-        <div className="min-h-screen flex items-center justify-center bg-gray-50 p-6">
-            <div className="w-full max-w-2xl bg-white p-8 md:p-12 rounded-3xl shadow-2xl border border-gray-100">
+        <div className="min-h-screen flex items-center justify-center bg-surface-50 p-4 sm:p-6">
+            <div className="w-full max-w-2xl bg-surface-0 p-8 sm:p-10 rounded-2xl border border-border-200 animate-slide-up">
 
-                <div className="text-center mb-10">
-                    <div className="inline-flex p-4 bg-blue-100 rounded-2xl text-blue-600 mb-4 shadow-inner">
-                        <UserPlus size={40} />
+                <div className="text-center mb-8">
+                    <div className="inline-flex p-3 bg-brand-600 rounded-xl text-white mb-4">
+                        <UserPlus size={26} />
                     </div>
-                    <h2 className="text-3xl font-extrabold text-gray-900 tracking-tight">Create Account</h2>
-                    <p className="text-gray-500 mt-2">Enter your details to access the school booking system</p>
+                    <h2 className="text-2xl font-bold text-text-900 tracking-tight">Complete Your Account</h2>
+                    <p className="text-sm text-text-500 mt-1">Enter your details to join the room booking workspace.</p>
                 </div>
 
                 <form onSubmit={handleSignUp} className="space-y-6">
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-x-8 gap-y-4">
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                         <div className="space-y-4">
-                            <h3 className="text-xs font-bold uppercase tracking-widest text-blue-600 mb-2">Personal Details</h3>
-                            <div className="space-y-1">
-                                <label className="text-sm font-semibold text-gray-700 ml-1">Firstname</label>
+                            <h3 className="text-[11px] font-semibold uppercase tracking-wider text-brand-500 border-b border-border-200 pb-1.5">Personal Details</h3>
+                            <div>
+                                <label className="block text-xs font-semibold text-text-700 mb-1.5">First Name</label>
                                 <div className={INPUT_CONTAINER}>
-                                    <User size={18} className={ICON_STYLE} />
+                                    <User size={16} className={ICON_STYLE} />
                                     <input type="text" placeholder="Jane" required className={INPUT_STYLE} onChange={(e) => setFirstname(e.target.value)} />
                                 </div>
                             </div>
-                            <div className="space-y-1">
-                                <label className="text-sm font-semibold text-gray-700 ml-1">Surname</label>
+                            <div>
+                                <label className="block text-xs font-semibold text-text-700 mb-1.5">Surname</label>
                                 <div className={INPUT_CONTAINER}>
-                                    <User size={18} className={ICON_STYLE} />
+                                    <User size={16} className={ICON_STYLE} />
                                     <input type="text" placeholder="Doe" required className={INPUT_STYLE} onChange={(e) => setSurname(e.target.value)} />
                                 </div>
                             </div>
                         </div>
 
                         <div className="space-y-4">
-                            <h3 className="text-xs font-bold uppercase tracking-widest text-blue-600 mb-2">Work</h3>
+                            <h3 className="text-[11px] font-semibold uppercase tracking-wider text-brand-500 border-b border-border-200 pb-1.5">Department & Security</h3>
                             
-                            <div className="space-y-1">
-                                <label className="text-sm font-semibold text-gray-700 ml-1">Department</label>
+                            <div>
+                                <label className="block text-xs font-semibold text-text-700 mb-1.5">Department</label>
                                 <div className={INPUT_CONTAINER}>
-                                    <School size={18} className={ICON_STYLE} />
+                                    <School size={16} className={ICON_STYLE} />
                                     <select
                                         value={selectedDepartment}
                                         onChange={(e) => setSelectedDepartment(e.target.value)}
@@ -222,52 +222,52 @@ function SignUp() {
                                 </div>
                             </div>
 
-                            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-2">
-                                <div className="space-y-1">
-                                    <label className="text-sm font-semibold text-gray-700 ml-1">Password</label>
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                <div>
+                                    <label className="block text-xs font-semibold text-text-700 mb-1.5">Password</label>
                                     <div className={INPUT_CONTAINER}>
-                                        <Lock size={18} className={ICON_STYLE} />
+                                        <Lock size={16} className={ICON_STYLE} />
                                         <input type="password" placeholder="••••••••" required className={INPUT_STYLE} onChange={(e) => setPassword(e.target.value)} />
                                     </div>
-                                    <div className="mt-2">
-                                        <div className="h-1 w-full bg-gray-200 rounded-full">
-                                            <div
-                                                className={`h-1 transition-all duration-300 rounded-full ${
-                                                    isStrong ? 'w-full bg-green-500' : 'w-1/3 bg-red-400'
-                                                }`}
-                                            ></div>
-                                        </div>
-                                        <p className={`text-[10px] mt-1 font-medium ${isStrong ? 'text-green-600' : 'text-gray-400'}`}>
-                                            {isStrong
-                                                ? "✓ Password meets requirements"
-                                                : "Requires: 6+ chars, 1 Capital, 1 Special character"}
-                                        </p>
-                                    </div>
                                 </div>
-                                <div className="space-y-1">
-                                    <label className="text-sm font-semibold text-gray-700 ml-1">Confirm</label>
+                                <div>
+                                    <label className="block text-xs font-semibold text-text-700 mb-1.5">Confirm</label>
                                     <div className={INPUT_CONTAINER}>
-                                        <Lock size={18} className={ICON_STYLE} />
+                                        <Lock size={16} className={ICON_STYLE} />
                                         <input type="password" placeholder="••••••••" required className={INPUT_STYLE} onChange={(e) => setPasswordConfirm(e.target.value)} />
                                     </div>
                                 </div>
                             </div>
+
+                            <div>
+                                <div className="h-1.5 w-full bg-surface-100 rounded-full overflow-hidden">
+                                    <div
+                                        className={`h-full transition-all duration-300 rounded-full ${
+                                            isStrong ? 'w-full bg-success-text' : password.length > 0 ? 'w-1/3 bg-danger-text' : 'w-0'
+                                        }`}
+                                    />
+                                </div>
+                                <p className={`text-[11px] mt-1 font-medium ${isStrong ? 'text-success-text' : 'text-text-500'}`}>
+                                    {isStrong
+                                        ? "✓ Password meets requirements"
+                                        : "Requires 6+ characters, 1 capital letter, and 1 special character"}
+                                </p>
+                            </div>
                         </div>
                     </div>
 
-                    <div className="pt-6 space-y-4">
+                    <div className="pt-2">
                         <button
                             type="submit"
                             disabled={isSubmitting}
                             className={`
-                                w-full flex items-center justify-center gap-3 py-4 px-6 rounded-xl
-                                font-bold text-white transition-all duration-200
-                                shadow-md hover:shadow-lg active:scale-[0.98]
+                                w-full flex items-center justify-center gap-2 py-2.5 px-6 rounded-lg
+                                text-sm font-semibold text-white transition-all duration-150 
                                 ${isSubmitting
-                                    ? 'bg-gray-400 cursor-not-allowed'
-                                    : 'bg-blue-600 hover:bg-blue-700 focus:ring-4 focus:ring-blue-200'
+                                    ? 'bg-border-300 cursor-not-allowed'
+                                    : 'bg-brand-600 hover:bg-brand-700'
                                 }
-                            `}
+                           `}
                         >
                             {isSubmitting ? (
                                 <>
@@ -275,7 +275,7 @@ function SignUp() {
                                     Processing...
                                 </>
                             ) : (
-                                "Create Account"
+                               "Create Account"
                             )}
                         </button>
                     </div>

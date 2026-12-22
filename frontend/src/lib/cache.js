@@ -1,34 +1,91 @@
-import { Redis } from '@upstash/redis';
-const redis = new Redis({
-  url: import.meta.env.VITE_UPSTASH_REDIS_REST_URL,
-  token: import.meta.env.VITE_UPSTASH_REDIS_REST_TOKEN,
-});
+/**
+ * Strictly in-memory (RAM-only) TTL cache with in-flight request deduplication.
+ *
+ * Security properties:
+ * - Never writes to localStorage, sessionStorage, or third-party browser endpoints.
+ * - Automatically wiped on sign-out or user change via cacheClear().
+ * - All keys should be scoped by userId / orgId by callers.
+ */
 
-console.log("Upstash URL:", import.meta.env.VITE_UPSTASH_REDIS_REST_URL);
-console.log("Upstash Token:", import.meta.env.VITE_UPSTASH_REDIS_REST_TOKEN ? "Token Exists!" : "Missing!");
+const store = new Map();
+const inflight = new Map();
 
-export async function cacheGet(key) {
-  try {
-    const val = await redis.get(key);
-    return val !== null ? val : null;
-  } catch (error) {
-    console.error(`Cache get error: ${error.message}`);
-    return null; // cache miss - app continues without cache
+export function cacheGet(key) {
+  if (!key) return null;
+  const entry = store.get(key);
+  if (!entry) return null;
+
+  if (Date.now() >= entry.expiresAt) {
+    store.delete(key);
+    return null;
+  }
+  return entry.value;
+}
+
+export function cacheSet(key, value, ttlSeconds = 60) {
+  if (!key) return;
+  store.set(key, {
+    value,
+    expiresAt: Date.now() + ttlSeconds * 1000,
+  });
+}
+
+export function cacheDelete(key) {
+  if (!key) return;
+  store.delete(key);
+  inflight.delete(key);
+}
+
+export function cacheDeletePrefix(prefix) {
+  if (!prefix) return;
+  for (const key of store.keys()) {
+    if (key.startsWith(prefix)) {
+      store.delete(key);
+    }
+  }
+  for (const key of inflight.keys()) {
+    if (key.startsWith(prefix)) {
+      inflight.delete(key);
+    }
   }
 }
 
-export async function cacheSet(key, value, timeout = 120) {
-  try {
-    await redis.set(key, value, { ex: timeout });
-  } catch (error) {
-    console.error(`Cache set error: ${error.message}`);
-  }
+export function cacheClear() {
+  store.clear();
+  inflight.clear();
 }
 
-export async function cacheDelete(key) {
-  try {
-    await redis.del(key);
-  } catch (error) {
-    console.error(`Cache delete error: ${error.message}`);
+/**
+ * Fetches via in-memory cache and deduplicates concurrent in-flight requests
+ * for the same key.
+ */
+export async function cacheFetch(key, fetcher, ttlSeconds = 60, forceRefresh = false) {
+  if (!forceRefresh && key) {
+    const cached = cacheGet(key);
+    if (cached !== null) {
+      return cached;
+    }
+    if (inflight.has(key)) {
+      return inflight.get(key);
+    }
   }
+
+  const promise = (async () => {
+    try {
+      const result = await fetcher();
+      if (key && result !== null && result !== undefined) {
+        cacheSet(key, result, ttlSeconds);
+      }
+      return result;
+    } finally {
+      if (key) {
+        inflight.delete(key);
+      }
+    }
+  })();
+
+  if (key) {
+    inflight.set(key, promise);
+  }
+  return promise;
 }

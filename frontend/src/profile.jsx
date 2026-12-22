@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import {
-    ChevronDown, ChevronLeft, ChevronRight, Settings, ArrowLeft,
-    Calendar, Clock, BookOpen, User as UserIcon, Inbox, Repeat, X
+    ChevronLeft, ChevronRight,
+    Calendar, Clock, User as UserIcon, Inbox, X, Building2
 } from 'lucide-react';
 import fetchData from './DAL/FetchData';
 import PopUp from './PopUps/editBooking';
@@ -17,14 +17,14 @@ const MONTH_LABEL = (d) => d.toLocaleDateString(undefined, { month: 'long', year
 const BookingChip = ({ booking, isPast, onClick }) => (
     <button
         onClick={(e) => { e.stopPropagation(); onClick(booking); }}
-        className={`w-full text-left px-2 py-1 rounded-md text-[11px] font-semibold truncate transition-colors ${
+        className={`w-full text-left px-2 py-1 rounded-md text-[11px] font-semibold truncate border transition-colors ${
             isPast
-                ? 'bg-emerald-50 text-emerald-700 hover:bg-emerald-100'
-                : 'bg-amber-50 text-amber-700 hover:bg-amber-100'
+                ? 'bg-surface-100 text-text-500 border-border-200 hover:bg-border-200/50'
+                : 'bg-brand-600 text-white border-brand-700 hover:bg-brand-700'
         }`}
         title={`${booking.Title} · ${booking.RoomName} · ${booking.BookingStartTime}-${booking.BookingEndTime}`}
     >
-        {booking.BookingStartTime} {booking.Title}
+        {booking.BookingStartTime?.substring(0, 5)} {booking.Title}
     </button>
 );
 
@@ -33,28 +33,31 @@ const DayDetailPanel = ({ date, bookings, todayKey, onEdit, onClose }) => {
     const isPast = toKey(date) < todayKey;
 
     return (
-        <div className="bg-white border border-slate-200 rounded-2xl p-4 md:p-6 mt-6 animate-in fade-in slide-in-from-top-2 duration-200 box-border w-full">
-            <div className="flex items-center justify-between mb-4 w-full">
+        <div className="bg-surface-0 border border-border-200 rounded-2xl p-5 mt-5 animate-slide-up w-full">
+            <div className="flex items-center justify-between mb-4">
                 <div className="overflow-hidden">
-                    <p className="text-xs font-bold uppercase tracking-wider text-blue-600 truncate">
-                        {isPast ? 'Past booking' : 'Upcoming'}
-                    </p>
-                    <h3 className="text-lg md:text-xl font-black text-slate-800 truncate">
+                    <span className={`inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-semibold uppercase tracking-wider mb-1 ${
+                        isPast ? 'bg-surface-100 text-text-500' : 'bg-brand-50 text-brand-600'
+                    }`}>
+                        {isPast ? 'Past' : 'Upcoming'}
+                    </span>
+                    <h3 className="text-lg font-bold text-text-900 truncate">
                         {date.toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' })}
                     </h3>
                 </div>
                 <button
                     onClick={onClose}
-                    className="text-slate-400 hover:text-slate-700 hover:bg-slate-100 rounded-full p-2 transition-colors shrink-0"
+                    className="text-text-500 hover:text-text-900 hover:bg-surface-100 rounded-lg p-1.5 transition-colors shrink-0"
+                    aria-label="Close day details"
                 >
                     <X size={18} />
                 </button>
             </div>
 
             {bookings.length === 0 ? (
-                <p className="text-slate-400 italic text-sm py-6 text-center">No bookings on this day.</p>
+                <p className="text-text-500 text-sm py-6 text-center">No bookings scheduled for this day.</p>
             ) : (
-                <div className="space-y-3 w-full box-border">
+                <div className="space-y-2.5">
                     {bookings
                         .slice()
                         .sort((a, b) => a.BookingStartTime.localeCompare(b.BookingStartTime))
@@ -62,20 +65,20 @@ const DayDetailPanel = ({ date, bookings, todayKey, onEdit, onClose }) => {
                             <div
                                 key={b.BookingID}
                                 onClick={() => onEdit(b)}
-                                className="flex flex-col sm:flex-row sm:items-center justify-between p-3 md:p-4 rounded-xl border border-slate-200 hover:border-blue-300 hover:bg-blue-50 cursor-pointer transition-colors group gap-3 w-full box-border"
+                                className="flex flex-col sm:flex-row sm:items-center justify-between p-3.5 rounded-xl border border-border-200 hover:border-brand-500 hover:bg-brand-50/60 cursor-pointer transition-all group gap-3"
                             >
-                                <div className="flex items-center gap-3 md:gap-4 overflow-hidden w-full">
-                                    <div className="w-10 h-10 rounded-lg bg-slate-50 group-hover:bg-blue-100 flex items-center justify-center text-slate-400 group-hover:text-blue-600 transition-colors shrink-0">
-                                        <Calendar size={16} />
+                                <div className="flex items-center gap-3 overflow-hidden">
+                                    <div className="w-9 h-9 rounded-lg bg-surface-100 group-hover:bg-brand-600 group-hover:text-white flex items-center justify-center text-brand-600 transition-colors shrink-0">
+                                        <Building2 size={16} />
                                     </div>
                                     <div className="min-w-0 flex-1">
-                                        <p className="font-bold text-slate-800 text-sm truncate w-full">{b.Title}</p>
-                                        <p className="text-xs text-slate-500 truncate w-full">{b.RoomName}</p>
+                                        <p className="font-semibold text-text-900 text-sm truncate">{b.Title}</p>
+                                        <p className="text-xs text-text-500 truncate">{b.RoomName}</p>
                                     </div>
                                 </div>
-                                <span className="flex items-center gap-1.5 text-xs font-semibold text-slate-600 bg-slate-100 px-2.5 py-1 rounded-md shrink-0 w-fit">
-                                    <Clock size={12} className="text-blue-500 shrink-0" />
-                                    {b.BookingStartTime} – {b.BookingEndTime}
+                                <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-text-700 bg-surface-100 group-hover:bg-surface-0 px-2.5 py-1 rounded-lg border border-border-200 shrink-0 w-fit">
+                                    <Clock size={12} className="text-brand-500 shrink-0" />
+                                    {b.BookingStartTime?.substring(0, 5)} – {b.BookingEndTime?.substring(0, 5)}
                                 </span>
                             </div>
                         ))}
@@ -107,7 +110,7 @@ const CalendarView = ({ bookings, onEdit }) => {
 
     const gridDays = useMemo(() => {
         const firstOfMonth = new Date(monthCursor.getFullYear(), monthCursor.getMonth(), 1);
-        const startOffset = firstOfMonth.getDay(); 
+        const startOffset = firstOfMonth.getDay();
         const gridStart = new Date(firstOfMonth);
         gridStart.setDate(firstOfMonth.getDate() - startOffset);
 
@@ -126,19 +129,30 @@ const CalendarView = ({ bookings, onEdit }) => {
     const selectedBookings = selectedDate ? (bookingsByDay.get(toKey(selectedDate)) || []) : [];
 
     return (
-        <div className="w-full box-border">
-            <div className="flex items-center justify-between mb-5 w-full">
-                <h2 className="text-lg md:text-xl font-bold text-slate-800 flex items-center gap-2 truncate">
-                    <BookOpen size={20} className="text-blue-600 shrink-0" />
-                    <span className="truncate">{MONTH_LABEL(monthCursor)}</span>
-                </h2>
-                <div className="flex items-center gap-1 md:gap-2 shrink-0">
+        <div className="w-full">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
+                <div className="flex items-center gap-3">
+                    <h2 className="text-lg font-bold text-text-900 flex items-center gap-2">
+                        <Calendar size={18} className="text-brand-600 shrink-0" />
+                        <span>{MONTH_LABEL(monthCursor)}</span>
+                    </h2>
+                    <div className="hidden sm:flex items-center gap-3 text-xs font-medium text-text-500 pl-3 border-l border-border-200">
+                        <span className="flex items-center gap-1.5">
+                            <span className="w-2 h-2 rounded-full bg-brand-600" /> Upcoming
+                        </span>
+                        <span className="flex items-center gap-1.5">
+                            <span className="w-2 h-2 rounded-full bg-border-300" /> Past
+                        </span>
+                    </div>
+                </div>
+
+                <div className="inline-flex items-center bg-surface-0 border border-border-200 rounded-lg overflow-hidden w-fit">
                     <button
                         onClick={() => goToMonth(-1)}
-                        className="p-1.5 md:p-2 rounded-lg border border-slate-200 text-slate-500 hover:text-blue-600 hover:border-blue-300 transition-colors"
+                        className="p-2 text-text-500 hover:text-brand-600 hover:bg-surface-50 transition-colors border-r border-border-200"
                         aria-label="Previous month"
                     >
-                        <ChevronLeft size={16} />
+                        <ChevronLeft size={15} />
                     </button>
                     <button
                         onClick={() => {
@@ -147,35 +161,26 @@ const CalendarView = ({ bookings, onEdit }) => {
                             setMonthCursor(d);
                             setSelectedDate(null);
                         }}
-                        className="px-2 md:px-3 py-1.5 md:py-2 rounded-lg border border-slate-200 text-slate-600 text-[10px] md:text-xs font-bold uppercase tracking-wider hover:text-blue-600 hover:border-blue-300 transition-colors"
+                        className="px-3 py-1.5 text-xs font-semibold text-text-700 hover:text-brand-600 hover:bg-surface-50 transition-colors border-r border-border-200"
                     >
                         Today
                     </button>
                     <button
                         onClick={() => goToMonth(1)}
-                        className="p-1.5 md:p-2 rounded-lg border border-slate-200 text-slate-500 hover:text-blue-600 hover:border-blue-300 transition-colors"
+                        className="p-2 text-text-500 hover:text-brand-600 hover:bg-surface-50 transition-colors"
                         aria-label="Next month"
                     >
-                        <ChevronRight size={16} />
+                        <ChevronRight size={15} />
                     </button>
                 </div>
             </div>
 
-            <div className="flex flex-wrap items-center gap-3 md:gap-4 mb-4 text-xs font-medium text-slate-500">
-                <span className="flex items-center gap-1.5">
-                    <span className="w-2.5 h-2.5 rounded-full bg-amber-400 shrink-0" /> Upcoming
-                </span>
-                <span className="flex items-center gap-1.5">
-                    <span className="w-2.5 h-2.5 rounded-full bg-emerald-400 shrink-0" /> Past
-                </span>
-            </div>
-
-            <div className="bg-white border border-slate-200 rounded-xl md:rounded-2xl overflow-hidden w-full box-border">
-                <div className="w-full overflow-x-auto overflow-y-hidden box-border" style={{ WebkitOverflowScrolling: 'touch' }}>
-                    <div className="min-w-[600px] w-full">
-                        <div className="grid grid-cols-7 border-b border-slate-100">
+            <div className="bg-surface-0 border border-brand-200 rounded-2xl overflow-hidden w-full">
+                <div className="w-full">
+                    <div className="w-full">
+                        <div className="grid grid-cols-7 border-b border-brand-200 bg-brand-50">
                             {['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map((d) => (
-                                <div key={d} className="py-2 md:py-3 text-center text-[10px] md:text-[11px] font-bold uppercase tracking-wider text-slate-400">
+                                <div key={d} className="py-2 sm:py-2.5 text-center text-[10px] sm:text-[11px] font-bold uppercase tracking-wider text-brand-700">
                                     {d}
                                 </div>
                             ))}
@@ -194,24 +199,24 @@ const CalendarView = ({ bookings, onEdit }) => {
                                     <div
                                         key={idx}
                                         onClick={() => setSelectedDate(day)}
-                                        className={`min-h-[5.5rem] md:min-h-[6.5rem] p-1.5 md:p-2 border-b border-r border-slate-100 last:border-r-0 cursor-pointer transition-colors ${
-                                            inMonth ? 'bg-white hover:bg-slate-50' : 'bg-slate-50/60'
-                                        } ${isSelected ? 'ring-2 ring-inset ring-blue-500' : ''}`}
+                                        className={`min-h-[4.25rem] sm:min-h-[6.25rem] p-1 sm:p-2 border-b border-r border-border-200 last:border-r-0 cursor-pointer transition-colors min-w-0 ${
+                                            inMonth ? 'bg-surface-0 hover:bg-brand-50/40' : 'bg-surface-50/80'
+                                        } ${isSelected ? 'ring-2 ring-inset ring-brand-500 bg-brand-50/50' : ''}`}
                                     >
                                         <div className="flex items-center justify-between mb-1.5">
                                             <span
-                                                className={`text-[10px] md:text-xs font-bold w-5 h-5 md:w-6 md:h-6 flex items-center justify-center rounded-full ${
+                                                className={`text-xs font-semibold w-6 h-6 flex items-center justify-center rounded-full ${
                                                     isToday
-                                                        ? 'bg-blue-600 text-white'
+                                                        ? 'bg-brand-600 text-white'
                                                         : inMonth
-                                                        ? 'text-slate-700'
-                                                        : 'text-slate-300'
+                                                        ? 'text-text-700'
+                                                        : 'text-border-300'
                                                 }`}
                                             >
                                                 {day.getDate()}
                                             </span>
                                             {dayBookings.length > 3 && (
-                                                <span className="text-[9px] md:text-[10px] font-bold text-slate-400 shrink-0">+{dayBookings.length - 3}</span>
+                                                <span className="text-[10px] font-semibold text-text-500">+{dayBookings.length - 3}</span>
                                             )}
                                         </div>
 
@@ -244,41 +249,50 @@ const CalendarView = ({ bookings, onEdit }) => {
     );
 };
 
-function ProfilePage({ onGoBack }) {
+function ProfilePage({ userProfile = null }) {
     const [bookings, setBookings] = useState([]);
     const [loading, setLoading] = useState(true);
     const [user, setUser] = useState(null);
     const [department, setDepartment] = useState(null);
 
     const loadData = async () => {
-        let user = await fetchData.getUserData();
-        const data = await fetchData.fetchUserBookings(user.id);
+        const userData = await fetchData.getUserData();
+        if (!userData) return;
+        const data = await fetchData.fetchUserBookings(userData.id, true);
         setBookings(data || []);
     };
 
     useEffect(() => {
+        let isMounted = true;
         const initializeProfile = async () => {
-            setLoading(true); 
+            setLoading(true);
             try {
                 const userData = await fetchData.getUserData();
+                if (!isMounted || !userData) return;
                 setUser(userData);
 
-                const deptUser = await fetchData.getCurrentUser();
-                const deptName = await fetchData.GetDepartmentName(parseInt(deptUser.DepartmentID));
-                setDepartment(deptName);
+                const [profileData, bookingsData] = await Promise.all([
+                    userProfile ? Promise.resolve(userProfile) : fetchData.getCurrentUser(),
+                    fetchData.fetchUserBookings(userData.id)
+                ]);
 
-                const bookingsData = await fetchData.fetchUserBookings(userData.id);
+                if (!isMounted) return;
                 setBookings(bookingsData || []);
-                
+
+                if (profileData?.DepartmentID) {
+                    const deptName = await fetchData.GetDepartmentName(parseInt(profileData.DepartmentID, 10));
+                    if (isMounted) setDepartment(deptName);
+                }
             } catch (error) {
-                console.error("Error loading profile:", error);
+                console.error("Error loading profile: ", error);
             } finally {
-                setLoading(false); 
+                if (isMounted) setLoading(false);
             }
         };
 
         initializeProfile();
-    }, []);
+        return () => { isMounted = false; };
+    }, [userProfile]);
 
     const [popupConfig, setPopupConfig] = useState({
         isOpen: false,
@@ -304,84 +318,82 @@ function ProfilePage({ onGoBack }) {
         });
     }
 
+    const todayKey = toKey(new Date());
+    const upcomingCount = useMemo(
+        () => bookings.filter((b) => toKey(b.BookingDate) >= todayKey).length,
+        [bookings, todayKey]
+    );
+
     return (
-        <div 
-            className="min-h-screen bg-slate-50 p-4 md:p-8 flex flex-col items-center box-border" 
-            style={{ maxWidth: '100vw', overflowX: 'hidden' }}
-        >
-            <div className="w-full max-w-4xl box-border">
-
-                <button
-                    onClick={onGoBack}
-                    className="flex items-center gap-2 text-slate-500 hover:text-blue-600 transition-colors mb-6 group w-fit"
-                >
-                    <ArrowLeft size={20} className="group-hover:-translate-x-1 transition-transform shrink-0" />
-                    <span className="font-medium">Return Home</span>
-                </button>
-
-               <div className="bg-white rounded-[2rem] md:rounded-[2.5rem] shadow-xl shadow-slate-200/50 border border-slate-100 p-6 md:p-10 mb-8 overflow-hidden relative box-border w-full">
-                    {/* Replaced negative margin absolute div with a safe inset top-right div */}
-                    <div className="absolute top-0 right-0 w-48 h-48 md:w-64 md:h-64 bg-blue-50 rounded-full blur-3xl opacity-50 transform translate-x-1/4 -translate-y-1/4 pointer-events-none" />
-
-                    <div className="relative flex flex-col md:flex-row items-center gap-6 md:gap-8 w-full box-border">
-                        {loading ? (
-                            <>
-                                <div className="w-24 h-24 md:w-28 md:h-28 shrink-0 bg-slate-200 rounded-3xl md:rounded-[2rem] animate-pulse" />
-                                <div className="text-center md:text-left flex-1 w-full space-y-4">
-                                    <div className="space-y-2 flex flex-col items-center md:items-start w-full">
-                                        <div className="h-3 w-20 md:w-24 bg-slate-100 rounded animate-pulse" />
-                                        <div className="h-8 md:h-10 w-40 md:w-48 bg-slate-200 rounded-xl animate-pulse" />
-                                    </div>
-                                </div>
-                            </>
-                        ) : (
-                            <>
-                                <div className="relative group shrink-0">
-                                    <div className="w-24 h-24 md:w-28 md:h-28 bg-gradient-to-br from-blue-600 to-indigo-700 rounded-3xl md:rounded-[2rem] flex items-center justify-center text-white shadow-xl md:shadow-2xl shadow-blue-200 transform group-hover:scale-105 transition-transform duration-300">
-                                        <UserIcon size={40} strokeWidth={1.5} />
-                                    </div>
-                                    <div className="absolute -bottom-1 -right-1 md:-bottom-2 md:-right-2 bg-emerald-500 w-5 h-5 md:w-6 md:h-6 rounded-full border-[3px] md:border-4 border-white shadow-sm" />
-                                </div>
-
-                                <div className="text-center md:text-left flex-1 min-w-0 w-full">
-                                    <div className="flex flex-col gap-1 w-full">
-                                        <span className="text-blue-600 font-bold text-[10px] md:text-xs uppercase tracking-[0.2em] mb-1 truncate">Profile</span>
-                                        <h1 className="text-3xl md:text-5xl font-black text-slate-900 tracking-tight mb-2 truncate max-w-full">
-                                            {user?.user_metadata?.Firstname || ''}
-                                        </h1>
-
-                                        <div className="flex flex-wrap items-center justify-center md:justify-start gap-3 w-full">
-                                            {department && (
-                                                <span className="text-xs font-semibold text-slate-600 bg-slate-100 px-2.5 py-1 rounded-md">
-                                                    {department}
-                                                </span>
-                                            )}
-                                            <span className="flex items-center gap-1.5 text-slate-400 text-xs md:text-sm font-medium">
-                                                <span className="w-1.5 h-1.5 rounded-full bg-slate-300 shrink-0" />
-                                                Click a date to view and edit bookings
-                                            </span>
-                                        </div>
-                                    </div>
-                                </div>
-                            </>
-                        )}
-                    </div>
-                </div>
-
+        <div className="max-w-7xl mx-auto w-full px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+            {/* Forest Green Profile Summary Header */}
+            <div className="bg-brand-600 rounded-2xl p-6 text-white flex flex-col md:flex-row md:items-center justify-between gap-6">
                 {loading ? (
-                    <div className="flex flex-col items-center justify-center py-12 md:py-20 text-slate-400">
-                        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600 mb-4"></div>
-                        <p className="text-sm">Fetching your bookings...</p>
+                    <div className="flex items-center gap-4 w-full">
+                        <div className="w-16 h-16 rounded-2xl bg-white/15 animate-pulse shrink-0" />
+                        <div className="space-y-2 flex-1">
+                            <div className="h-5 w-40 bg-white/15 rounded animate-pulse" />
+                            <div className="h-3.5 w-56 bg-white/15 rounded animate-pulse" />
+                        </div>
                     </div>
-                ) : bookings.length > 0 ? (
-                    <CalendarView bookings={bookings} onEdit={handleBookingClick} />
                 ) : (
-                    <div className="bg-slate-100 border-2 border-dashed border-slate-200 rounded-2xl md:rounded-3xl py-12 md:py-20 flex flex-col items-center justify-center text-slate-400 w-full box-border">
-                        <Inbox size={40} className="mb-4 opacity-20 md:w-12 md:h-12" />
-                        <p className="font-medium italic text-sm">No bookings found.</p>
-                    </div>
+                    <>
+                        <div className="flex items-center gap-4 min-w-0">
+                            <div className="relative shrink-0">
+                                <div className="w-16 h-16 bg-white/15 border border-white/25 rounded-2xl flex items-center justify-center text-white">
+                                    <UserIcon size={28} strokeWidth={1.8} />
+                                </div>
+                                <div className="absolute -bottom-1 -right-1 bg-brand-200 w-4 h-4 rounded-full border-2 border-brand-600" />
+                            </div>
+
+                            <div className="min-w-0">
+                                <div className="flex items-center gap-2.5 flex-wrap">
+                                    <h1 className="text-2xl font-bold text-white tracking-tight truncate">
+                                        {user?.user_metadata?.Firstname || 'My Bookings'}
+                                    </h1>
+                                    {department && (
+                                        <span className="text-xs font-semibold text-white bg-white/15 border border-white/20 px-2.5 py-0.5 rounded-full">
+                                            {department}
+                                        </span>
+                                    )}
+                                </div>
+                                <p className="text-sm text-brand-200 mt-0.5">
+                                    Select any date below to inspect or modify your room reservations.
+                                </p>
+                            </div>
+                        </div>
+
+                        <div className="flex items-center gap-3 shrink-0">
+                            <div className="px-4 py-2.5 rounded-xl bg-white/15 border border-white/20 text-center min-w-[100px]">
+                                <span className="block text-xl font-bold text-white leading-tight">{upcomingCount}</span>
+                                <span className="text-[11px] font-semibold text-brand-200 uppercase tracking-wider">Upcoming</span>
+                            </div>
+                            <div className="px-4 py-2.5 rounded-xl bg-brand-700/60 border border-white/15 text-center min-w-[100px]">
+                                <span className="block text-xl font-bold text-white leading-tight">{bookings.length}</span>
+                                <span className="text-[11px] font-semibold text-brand-200 uppercase tracking-wider">Total</span>
+                            </div>
+                        </div>
+                    </>
                 )}
             </div>
+
+            {/* Calendar / Empty State */}
+            {loading ? (
+                <div className="bg-surface-0 border border-border-200 rounded-2xl py-20 flex flex-col items-center justify-center text-text-500">
+                    <div className="animate-spin rounded-full h-8 w-8 border-2 border-border-200 border-t-brand-600 mb-3"></div>
+                    <p className="text-sm font-medium">Loading your bookings...</p>
+                </div>
+            ) : bookings.length > 0 ? (
+                <CalendarView bookings={bookings} onEdit={handleBookingClick} />
+            ) : (
+                <div className="bg-surface-0 border border-border-200 rounded-2xl py-20 flex flex-col items-center justify-center text-center px-6">
+                    <div className="w-12 h-12 rounded-xl bg-surface-100 text-text-500 flex items-center justify-center mb-3">
+                        <Inbox size={22} />
+                    </div>
+                    <h3 className="text-base font-bold text-text-900">No bookings yet</h3>
+                    <p className="text-xs text-text-500 mt-1">Head to the Schedule tab to reserve a room.</p>
+                </div>
+            )}
 
             {popupConfig.isOpen && (
                 <PopUp

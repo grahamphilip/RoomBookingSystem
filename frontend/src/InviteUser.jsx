@@ -140,24 +140,24 @@ export default function InviteUser({ isOpen, onClose, onInviteUser }) {
     };
 
     return (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-sm p-4">
-            <div className="w-full max-w-lg bg-white rounded-2xl shadow-2xl overflow-hidden transform transition-all">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-text-900/50 p-4">
+            <div className="w-full max-w-lg bg-surface-0 border border-border-200 rounded-2xl overflow-hidden transform transition-all">
                 
-                <div className="p-6 border-b border-gray-100">
-                    <h3 className="text-xl font-bold text-gray-900">Invite to Workspace</h3>
-                    <p className="text-sm text-gray-500 mt-1">
+                <div className="p-6 border-b border-brand-700 bg-brand-600 text-white">
+                    <h3 className="text-xl font-bold text-white">Invite to Workspace</h3>
+                    <p className="text-sm text-brand-200 mt-1">
                         Type an email address or upload a CSV file for mass invitations.
                     </p>
                 </div>
 
                 <div className="p-6 space-y-6">
                     <div>
-                        <label className="block text-sm font-bold text-gray-700 mb-2">
+                        <label className="block text-sm font-bold text-text-700 mb-2">
                             Email Address
                         </label>
                         <input
                             type="email"
-                            className="w-full px-4 py-3 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none transition-all"
+                            className="w-full px-4 py-3 bg-surface-50 border border-border-200 rounded-xl text-sm text-text-900 placeholder:text-text-500 focus:bg-surface-0 focus:border-brand-500 outline-none transition-all"
                             placeholder="e.g. philip@example.com"
                             maxLength={254}
                             value={manualEmail}
@@ -166,13 +166,13 @@ export default function InviteUser({ isOpen, onClose, onInviteUser }) {
                     </div>
 
                     <div className="relative flex items-center py-2">
-                        <div className="flex-grow border-t border-gray-200"></div>
-                        <span className="flex-shrink-0 mx-4 text-gray-400 text-xs font-bold uppercase tracking-wider">OR</span>
-                        <div className="flex-grow border-t border-gray-200"></div>
+                        <div className="flex-grow border-t border-border-200"></div>
+                        <span className="flex-shrink-0 mx-4 text-text-500 text-xs font-bold uppercase tracking-wider">OR</span>
+                        <div className="flex-grow border-t border-border-200"></div>
                     </div>
 
                     <div>
-                        <label className="block text-sm font-bold text-gray-700 mb-2">
+                        <label className="block text-sm font-bold text-text-700 mb-2">
                             Upload CSV File
                         </label>
                         
@@ -186,17 +186,17 @@ export default function InviteUser({ isOpen, onClose, onInviteUser }) {
                         />
 
                         {fileName ? (
-                            <div className="flex items-center justify-between p-4 bg-blue-50 border border-blue-100 rounded-xl">
+                            <div className="flex items-center justify-between p-4 bg-brand-50 border border-brand-200 rounded-xl">
                                 <div className="flex items-center gap-3 overflow-hidden">
-                                    <FileText className="text-blue-600 flex-shrink-0" size={24} />
+                                    <FileText className="text-brand-600 flex-shrink-0" size={24} />
                                     <div className="flex flex-col truncate">
-                                        <span className="text-sm font-bold text-blue-900 truncate">{fileName}</span>
-                                        <span className="text-xs text-blue-600 font-medium">{csvEmails.length} valid emails found</span>
+                                        <span className="text-sm font-bold text-brand-700 truncate">{fileName}</span>
+                                        <span className="text-xs text-brand-500 font-medium">{csvEmails.length} valid emails found</span>
                                     </div>
                                 </div>
                                 <button 
                                     onClick={handleRemoveFile}
-                                    className="p-2 text-blue-400 hover:text-red-500 hover:bg-blue-100 rounded-lg transition-colors flex-shrink-0"
+                                    className="p-2 text-brand-500 hover:text-danger-text hover:bg-danger-bg rounded-lg transition-colors flex-shrink-0"
                                     title="Remove file"
                                 >
                                     <X size={18} />
@@ -205,21 +205,21 @@ export default function InviteUser({ isOpen, onClose, onInviteUser }) {
                         ) : (
                             <label 
                                 htmlFor="csv-upload"
-                                className="flex flex-col items-center justify-center w-full h-32 px-4 transition bg-white border-2 border-gray-300 border-dashed rounded-xl appearance-none cursor-pointer hover:border-blue-500 hover:bg-blue-50 focus:outline-none"
+                                className="flex flex-col items-center justify-center w-full h-32 px-4 transition bg-surface-0 border-2 border-border-300 border-dashed rounded-xl appearance-none cursor-pointer hover:border-brand-500 hover:bg-brand-50 focus:outline-none"
                             >
                                 <span className="flex items-center space-x-2">
-                                    <UploadCloud className="text-gray-400" size={24} />
-                                    <span className="font-medium text-gray-600">
+                                    <UploadCloud className="text-text-500" size={24} />
+                                    <span className="font-medium text-text-700">
                                         Click to browse files
                                     </span>
                                 </span>
-                                <span className="mt-1 text-xs text-gray-400">CSV files only</span>
+                                <span className="mt-1 text-xs text-text-500">CSV files only</span>
                             </label>
                         )}
                     </div>
                 </div>
 
-                <div className="flex items-center justify-end gap-3 p-6 bg-gray-50 border-t border-gray-100">
+                <div className="flex items-center justify-end gap-3 p-6 bg-surface-50 border-t border-border-200">
                     <button
                         onClick={() => {
                             setManualEmail('');
@@ -227,14 +227,14 @@ export default function InviteUser({ isOpen, onClose, onInviteUser }) {
                             onClose();
                         }}
                         disabled={isInviting}
-                        className="px-5 py-2.5 text-sm font-semibold text-gray-600 hover:bg-gray-100 rounded-xl transition-colors"
+                        className="px-5 py-2.5 text-sm font-semibold text-text-700 hover:bg-surface-100 rounded-xl transition-colors"
                     >
                         Cancel
                     </button>
                     <button
                         onClick={handleSubmit}
                         disabled={isInviting || (!manualEmail && csvEmails.length === 0)}
-                        className="px-5 py-2.5 text-sm font-semibold text-white bg-blue-600 hover:bg-blue-700 rounded-xl shadow-md transition-colors disabled:opacity-50 flex items-center gap-2"
+                        className="px-5 py-2.5 text-sm font-semibold text-white bg-brand-600 hover:bg-brand-700 rounded-xl transition-colors disabled:opacity-50 flex items-center gap-2"
                     >
                         {isInviting ? 'Sending Invites...' : 'Send Invites'}
                     </button>

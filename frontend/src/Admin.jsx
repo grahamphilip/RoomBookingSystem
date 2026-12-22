@@ -1,114 +1,57 @@
 import React, { useState } from 'react';
-import { 
-    Monitor, 
-    Users, 
-    ArrowLeft, 
-    ArrowRight, 
-    BarChart3 
-} from 'lucide-react';
+import { Monitor, Users, BarChart3 } from 'lucide-react';
 import ManageUsers from './ManageUsers';
 import ManageRooms from './ManageRooms';
-import ReportsPanel from './ReportsPanel'; 
+import ReportsPanel from './ReportsPanel';
 
-const NavCard = ({ icon: Icon, title, description, badgeText, badgeColor, iconColor, onClick }) => (
-    <button
-        onClick={onClick}
-        className="group text-left flex flex-col justify-between p-6 md:p-7 bg-white rounded-2xl border border-slate-200 hover:border-slate-300 shadow-sm hover:shadow-lg transition-all duration-300 w-full box-border"
-    >
-        <div className="w-full">
-            <div className="flex items-start justify-between mb-6 w-full">
-                <div className={`p-3 rounded-xl bg-slate-50 ${iconColor} border border-slate-100 transition-transform duration-300 group-hover:scale-105 group-hover:bg-white group-hover:shadow-sm shrink-0`}>
-                    <Icon size={24} strokeWidth={2} />
-                </div>
-                {badgeText && (
-                    <span className={`text-[11px] font-bold tracking-wider uppercase px-3 py-1 rounded-full ${badgeColor} shrink-0`}>
-                        {badgeText}
-                    </span>
-                )}
-            </div>
-            
-            <h3 className="text-lg font-bold text-slate-900 mb-2 tracking-tight group-hover:text-blue-600 transition-colors truncate">
-                {title}
-            </h3>
-            <p className="text-sm text-slate-500 leading-relaxed max-w-full overflow-hidden text-ellipsis">
-                {description}
-            </p>
-        </div>
+const ADMIN_TABS = [
+    { id: 'rooms', label: 'Rooms', icon: Monitor },
+    { id: 'users', label: 'Users', icon: Users },
+    { id: 'reports', label: 'Reports', icon: BarChart3 },
+];
 
-        <div className="mt-8 flex items-center text-sm font-semibold text-slate-400 group-hover:text-blue-600 transition-colors">
-            Visit
-            <ArrowRight size={16} className="ml-2 transform group-hover:translate-x-1 transition-transform shrink-0" />
-        </div>
-    </button>
-);
-
-function AdminPage({ onGoBack }) {
-    const [view, setView] = useState('menu');
-
-    if (view === 'rooms') return <ManageRooms onGoBack={() => setView('menu')} />;
-    if (view === 'users') return <ManageUsers onGoBack={() => setView('menu')} />;
-    if (view === 'reports') return <ReportsPanel onGoBack={() => setView('menu')} />;
+function AdminPage() {
+    const [view, setView] = useState('rooms');
 
     return (
-        <div 
-            className="min-h-screen bg-slate-50 p-4 md:p-6 lg:p-10 font-sans box-border flex flex-col items-center" 
-            style={{ maxWidth: '100vw', overflowX: 'hidden' }}
-        >            
-            <div className="w-full max-w-5xl box-border">
-                
-                <button
-                    onClick={onGoBack}
-                    className="group flex items-center gap-2 text-sm font-medium text-slate-500 hover:text-slate-900 transition-colors mb-8 md:mb-12 w-fit"
-                >
-                    <div className="p-1.5 rounded-lg bg-white border border-slate-200 group-hover:border-slate-300 shadow-sm shrink-0">
-                        <ArrowLeft size={16} />
-                    </div>
-                    Return to Dashboard
-                </button>
-
-                <header className="mb-8 md:mb-10 flex flex-col md:flex-row md:items-end justify-between gap-4 md:gap-6 w-full">
-                    <div className="w-full overflow-hidden">
-                        <h1 className="text-3xl md:text-4xl font-extrabold tracking-tight text-slate-900 mb-3 truncate">
-                            Admin Page
-                        </h1>
-                        <p className="text-slate-500 text-sm md:text-base max-w-xl leading-relaxed truncate">
-                            Manage Rooms, Users, and Analytics
-                        </p>
-                    </div>
-                </header>
-
-                <hr className="border-slate-200 mb-8 md:mb-10 w-full" />
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4 md:gap-6 w-full box-border">
-                    <NavCard 
-                        icon={Users}
-                        title="Manage Users"
-                        description="Manage permissions, accounts and invites"
-                        iconColor="text-blue-600"
-                        badgeColor="bg-blue-50 text-blue-700"
-                        onClick={() => setView('users')}
-                    />
-
-                    <NavCard 
-                        icon={Monitor}
-                        title="Manage Rooms"
-                        description="Add, remove, and edit rooms"
-                        iconColor="text-emerald-600"
-                        badgeColor="bg-emerald-50 text-emerald-700"
-                        onClick={() => setView('rooms')}
-                    />
-
-                    <NavCard 
-                        icon={BarChart3}
-                        title="Reports & Analytics"
-                        description="View booking trends and export data"
-                        iconColor="text-purple-600"
-                        badgeColor="bg-purple-50 text-purple-700"
-                        onClick={() => setView('reports')}
-                    />
+        <div className="max-w-7xl mx-auto w-full px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+            {/* Forest Green Admin Banner & Tab Bar */}
+            <div className="bg-brand-600 rounded-2xl p-5 sm:p-6 text-white flex flex-col md:flex-row md:items-center justify-between gap-4">
+                <div>
+                    <h1 className="text-2xl font-bold tracking-tight text-white">
+                        Administration
+                    </h1>
+                    <p className="text-sm text-brand-200 mt-0.5">
+                        Manage workspace rooms, member accounts, and booking analytics.
+                    </p>
                 </div>
 
+                <div className="inline-flex flex-wrap items-center gap-1 bg-brand-700/75 p-1 rounded-xl border border-white/15 w-fit">
+                    {ADMIN_TABS.map((tab) => {
+                        const Icon = tab.icon;
+                        const isActive = view === tab.id;
+                        return (
+                            <button
+                                key={tab.id}
+                                onClick={() => setView(tab.id)}
+                                className={`inline-flex items-center gap-1.5 px-4 py-1.5 rounded-lg text-xs font-semibold transition-all ${
+                                    isActive
+                                        ? 'bg-surface-0 text-brand-700'
+                                        : 'text-brand-200 hover:text-white hover:bg-white/10'
+                                }`}
+                            >
+                                <Icon size={14} />
+                                <span>{tab.label}</span>
+                            </button>
+                        );
+                    })}
+                </div>
             </div>
+
+            {/* Active Admin Section */}
+            {view === 'rooms' && <ManageRooms embedded />}
+            {view === 'users' && <ManageUsers embedded />}
+            {view === 'reports' && <ReportsPanel embedded />}
         </div>
     );
 }

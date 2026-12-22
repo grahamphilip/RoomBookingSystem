@@ -1,30 +1,36 @@
 import React from 'react';
+import { STATUS_BADGE_STYLES } from '../../constants/statusStyles';
 
 /**
- * High-character, sharp Badge component.
- * Replaces generic rounded pills with crisp status badges.
+ * Clean, high-contrast status Badge component aligned with the Forest Green & White brand system.
  */
 export function Badge({
   children,
-  variant = 'default', // 'default' | 'amber' | 'emerald' | 'crimson' | 'sky' | 'slate'
-  size = 'md',        // 'sm' | 'md'
+  variant = 'default', //'default' |'brand' |'accent' |'confirmed' |'pending' |'cancelled' |'rescheduled' |'amber' |'emerald' |'crimson' |'sky' |'slate'
+  size = 'md', //'sm' |'md'
   icon: Icon,
   className = '',
 }) {
-  const base = "inline-flex items-center font-display font-medium uppercase tracking-wider border rounded-sm transition-all";
-  
+  const base = "inline-flex items-center font-medium uppercase tracking-wider border rounded-md transition-all";
+
   const variants = {
-    default: "bg-[#161b22] text-slate-300 border-[#30363d]",
-    amber: "bg-amber-950/40 text-amber-400 border-amber-800/60",
-    emerald: "bg-emerald-950/40 text-emerald-400 border-emerald-800/60",
-    crimson: "bg-red-950/40 text-red-400 border-red-800/60",
-    sky: "bg-sky-950/40 text-sky-400 border-sky-800/60",
-    slate: "bg-[#0d1117] text-slate-400 border-[#21262d]"
+    default: "bg-surface-100 text-text-700 border-border-200",
+    brand: "bg-brand-50 text-brand-600 border-brand-200",
+    accent: "bg-accent-50 text-accent-600 border-warning-border",
+    confirmed: STATUS_BADGE_STYLES.confirmed,
+    pending: STATUS_BADGE_STYLES.pending,
+    cancelled: STATUS_BADGE_STYLES.cancelled,
+    rescheduled: STATUS_BADGE_STYLES.rescheduled,
+    emerald: STATUS_BADGE_STYLES.confirmed,
+    amber: STATUS_BADGE_STYLES.pending,
+    crimson: STATUS_BADGE_STYLES.cancelled,
+    sky: STATUS_BADGE_STYLES.rescheduled,
+    slate: "bg-surface-50 text-text-500 border-border-200",
   };
 
   const sizes = {
     sm: "px-1.5 py-0.5 text-[10px] gap-1",
-    md: "px-2.5 py-1 text-[11px] gap-1.5"
+    md: "px-2.5 py-1 text-[11px] gap-1.5",
   };
 
   return (

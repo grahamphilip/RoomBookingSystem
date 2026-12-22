@@ -1,17 +1,57 @@
 @import "tailwindcss";
 
-input {
-  color: black !important;
-  caret-color: black !important;
+@theme {
+  /* Typography */
+  --font-sans: "Inter", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-display: "Plus Jakarta Sans", "Inter", system-ui, sans-serif;
+
+  /* Primary Brand (Forest Green) */
+  --color-brand-700: #132F23;
+  --color-brand-600: #1B4332;
+  --color-brand-500: #2D6A4F;
+  --color-brand-200: #B7E4C7;
+  --color-brand-50: #EEF6F1;
+
+  /* Secondary Accent (Warm Gold) */
+  --color-accent-600: #B87D20;
+  --color-accent-50: #FDF8EE;
+
+  /* Neutrals & Surfaces */
+  --color-surface-0: #FFFFFF;
+  --color-surface-50: #F8FAF9;
+  --color-surface-100: #F1F5F3;
+  --color-border-200: #E2E8E5;
+  --color-border-300: #CBD5D0;
+  --color-text-500: #5C6B64;
+  --color-text-700: #2C3832;
+  --color-text-900: #111815;
+
+  /* Semantic & Booking Status Colours */
+  --color-success-text: #15803D;
+  --color-success-bg: #DCFCE7;
+  --color-success-border: #86EFAC;
+
+  --color-warning-text: #B45309;
+  --color-warning-bg: #FEF3C7;
+  --color-warning-border: #FCD34D;
+
+  --color-danger-text: #B91C1C;
+  --color-danger-bg: #FEE2E2;
+  --color-danger-border: #FCA5A5;
+
+  --color-info-text: #1D4ED8;
+  --color-info-bg: #DBEAFE;
+  --color-info-border: #93C5FD;
 }
+
 :root {
-  font-family: system-ui, Avenir, Helvetica, Arial, sans-serif;
+  font-family: var(--font-sans);
   line-height: 1.5;
   font-weight: 400;
 
   color-scheme: light;
-  color: #0f172a;
-  background-color: #f8fafc; /* Matches your app's light slate-50 background */
+  color: var(--color-text-900);
+  background-color: var(--color-surface-50);
 
   font-synthesis: none;
   text-rendering: optimizeLegibility;
@@ -19,11 +59,75 @@ input {
   -moz-osx-font-smoothing: grayscale;
 }
 
-input:-webkit-autofill,
-input:-webkit-autofill:hover,
-input:-webkit-autofill:focus {
-  -webkit-box-shadow: 0 0 0px 1000px white inset !important;
-  -webkit-text-fill-color: #1a1a1a !important;
+@layer base {
+  html,
+  body,
+  #root {
+    margin: 0;
+    padding: 0;
+    width: 100%;
+    min-width: 320px;
+    min-height: 100vh;
+    overflow-x: hidden;
+    background-color: var(--color-surface-50);
+    color: var(--color-text-900);
+  }
+
+  h1, h2, h3, h4 {
+    font-family: var(--font-display);
+  }
+
+  input,
+  select,
+  textarea {
+    color: var(--color-text-900);
+    caret-color: var(--color-brand-600);
+  }
+
+  input:-webkit-autofill,
+  input:-webkit-autofill:hover,
+  input:-webkit-autofill:focus {
+    -webkit-box-shadow: 0 0 0px 1000px var(--color-surface-0) inset !important;
+    -webkit-text-fill-color: var(--color-text-900) !important;
+  }
+
+  a {
+    font-weight: 500;
+    color: var(--color-brand-500);
+    text-decoration: inherit;
+  }
+
+  a:hover {
+    color: var(--color-brand-600);
+  }
+
+  button {
+    cursor: pointer;
+  }
+
+  button:focus-visible {
+    outline: 2px solid var(--color-brand-200);
+    outline-offset: 2px;
+  }
+
+  /* Subtle custom scrollbar */
+  ::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+
+  ::-webkit-scrollbar-track {
+    background: var(--color-surface-50);
+  }
+
+  ::-webkit-scrollbar-thumb {
+    background: var(--color-border-300);
+    border-radius: 9999px;
+  }
+
+  ::-webkit-scrollbar-thumb:hover {
+    background: var(--color-text-500);
+  }
 }
 
 @layer components {
@@ -32,67 +136,17 @@ input:-webkit-autofill:focus {
   }
 
   .animate-slide-up {
-    animation: slideUp 0.6s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    animation: slideUp 0.35s cubic-bezier(0.16, 1, 0.3, 1) forwards;
   }
 }
 
 @keyframes slideUp {
-  from { opacity: 0; transform: translateY(20px); }
-  to { opacity: 1; transform: translateY(0); }
-}
-a {
-  font-weight: 500;
-  color: #646cff;
-  text-decoration: inherit;
-}
-a:hover {
-  color: #535bf2;
-}
-
-html,
-body,
-#root {
-  margin: 0;
-  padding: 0;
-  width: 100%;
-  min-width: 320px;
-  min-height: 100vh;
-  overflow-x: hidden;
-}
-
-h1 {
-  font-size: 3.2em;
-  line-height: 1.1;
-}
-
-button {
-  border-radius: 8px;
-  border: 1px solid transparent;
-  padding: 0.6em 1.2em;
-  font-size: 1em;
-  font-weight: 500;
-  font-family: inherit;
-  background-color: #e1e1e1
-  cursor: pointer;
-  transition: border-color 0.25s;
-}
-button:hover {
-  border-color: #646cff;
-}
-button:focus,
-button:focus-visible {
-  outline: 4px auto -webkit-focus-ring-color;
-}
-
-@media (prefers-color-scheme: light) {
-  :root {
-    color: #213547;
-    background-color: #ffffff;
+  from {
+    opacity: 0;
+    transform: translateY(12px);
   }
-  a:hover {
-    color: #747bff;
-  }
-  button {
-    background-color: #f9f9f9;
+  to {
+    opacity: 1;
+    transform: translateY(0);
   }
 }

@@ -2,13 +2,14 @@ import React, { useEffect, useState } from 'react';
 import fetchData from './DAL/FetchData';
 import InviteUser from './InviteUser';
 import ErrorPopup from './PopUps/ErrorPopUp';
-import { ArrowLeft, UserMinus, Lock, ChevronLeft, ChevronRight } from 'lucide-react';
+import { ArrowLeft, UserMinus, Lock, ChevronLeft, ChevronRight, UserPlus } from 'lucide-react';
 import { supabase } from './supabaseClient';
 import { validateUuid, validateEmail } from './lib/validation.js';
 
-function ManageUsers({ onGoBack }) {
+function ManageUsers({ onGoBack, embedded = false }) {
     const [activeTab, setActiveTab] = useState('active');
     const [users, setUsers] = useState([]);
+    const [isLoading, setIsLoading] = useState(true);
     const [currentUserId, setCurrentUserId] = useState(null);
     
     const [currentPage, setCurrentPage] = useState(1);
@@ -38,7 +39,7 @@ function ManageUsers({ onGoBack }) {
         if (Array.isArray(data)) {
             setUsers(data);
         } else {
-            console.error("Database Error: Expected an array of users, but received:", data);
+            console.error("Database Error: Expected an array of users, but received: ", data);
             setUsers([]);
         }
     };
@@ -47,66 +48,69 @@ function ManageUsers({ onGoBack }) {
         let isMounted = true;
         let userChannel = null;
 
-        const loadUsers = async () => {
-            const data = await fetchData.getAllUsers();
+        const loadUsers = async (forceRefresh = false) => {
+            const data = await fetchData.getAllUsers(forceRefresh);
             if (!isMounted) return;
             if (Array.isArray(data)) {
                 setUsers(data);
             } else {
-                console.error("Database Error: Expected an array of users, but received:", data);
+                console.error("Database Error: Expected an array of users, but received: ", data);
                 setUsers([]);
             }
         };
 
         async function initRealtimeAndData() {
+            setIsLoading(true);
             try {
-                const sessionUser = await fetchData.getUserData();
-                if (isMounted && sessionUser) {
-                    setCurrentUserId(sessionUser.id);
+                const [sessionRes, usersData] = await Promise.all([
+                    supabase.auth.getSession(),
+                    fetchData.getAllUsers()
+                ]);
+
+                if (!isMounted) return;
+
+                const session = sessionRes?.data?.session;
+                if (session?.user) {
+                    setCurrentUserId(session.user.id);
                 }
-            } catch (err) {
-                console.error("Error fetching session user:", err);
-            }
+                if (Array.isArray(usersData)) {
+                    setUsers(usersData);
+                } else {
+                    setUsers([]);
+                }
 
-            await loadUsers();
-            if (!isMounted) return;
-
-            // Attach session token for RLS authorization
-            try {
-                const { data: { session } } = await supabase.auth.getSession();
                 if (session?.access_token) {
                     supabase.realtime.setAuth(session.access_token);
                 }
-            } catch (authErr) {
-                console.warn("Realtime setAuth warning:", authErr);
+            } catch (err) {
+                console.error("Error loading users: ", err);
+            } finally {
+                if (isMounted) setIsLoading(false);
             }
 
-            const handleRealtimeUpdate = (payload) => {
-                console.log('Realtime user update received:', payload);
+            if (!isMounted) return;
+
+            const handleRealtimeUpdate = () => {
                 if (isMounted) {
-                    loadUsers();
+                    fetchData.invalidateUserCaches();
+                    loadUsers(true);
                 }
             };
 
             userChannel = supabase
                 .channel(`manage-users-${Date.now()}`)
                 .on(
-                    'postgres_changes',
+                   'postgres_changes',
                     { event: '*', schema: 'public', table: 'User' },
                     handleRealtimeUpdate
                 )
                 .on(
-                    'postgres_changes',
+                   'postgres_changes',
                     { event: '*', schema: 'public', table: 'auth_login_attempts' },
                     handleRealtimeUpdate
                 )
-                // ADD THIS BLOCK: Reveals hidden Postgres Realtime rejections
-                .on('system', {}, (payload) => {
-                    console.log('Realtime SYSTEM event:', payload);
-                })
                 .subscribe((status, err) => {
-                    if (err) console.error('ManageUsers Realtime error:', err);
-                    console.log('ManageUsers Realtime status:', status);
+                    if (err) console.error('ManageUsers Realtime error: ', err);
                 });
         }
 
@@ -217,7 +221,7 @@ function ManageUsers({ onGoBack }) {
 
         if (msg.includes('already') || msg.includes('registered') || msg.includes('exists')) {
             return email 
-                ? `The user "${email}" already exists or has already been invited.` 
+                ? `The user"${email}" already exists or has already been invited.` 
                 : `This user already exists or has already been invited.`;
         }
         if (msg.includes('rate limit') || msg.includes('too many requests') || msg.includes('over_email_send_rate_limit')) {
@@ -294,6 +298,7 @@ function ManageUsers({ onGoBack }) {
             });
 
             if (error) throw error;
+            fetchData.invalidateUserCaches();
             showToast(`${user.Firstname} has been successfully unlocked.`);
             
             setUsers(prev => prev.map(u => 
@@ -301,7 +306,7 @@ function ManageUsers({ onGoBack }) {
             ));
 
         } catch (error) {
-            console.error("Unlock Error:", error);
+            console.error("Unlock Error: ", error);
             showError(`Failed to unlock user: ${error.message}`); // Updated to use Popup
         } finally {
             setConfirmingUnlockId(null);
@@ -331,38 +336,37 @@ function ManageUsers({ onGoBack }) {
     };
 
     return (
-        <div className="min-h-screen bg-slate-50 p-4 md:p-8 font-sans relative w-full max-w-[100vw] overflow-x-hidden">
-            <div className="max-w-6xl mx-auto w-full">
+        <div className={embedded ? "w-full space-y-5 relative" : "min-h-screen bg-surface-50 p-4 md:p-8 font-sans relative w-full max-w-[100vw] overflow-x-hidden"}>
+            <div className={embedded ? "w-full space-y-5" : "max-w-7xl mx-auto w-full space-y-5"}>
                 
-                <div className="flex flex-col md:flex-row md:items-center justify-between mb-8 gap-4 w-full">
-                    <div>
-                        <button onClick={onGoBack} className="flex items-center gap-2 text-slate-500 hover:text-blue-600 font-bold transition-all mb-2">
-                            <ArrowLeft size={18} /> Back to Panel
-                        </button>
-                        <h1 className="text-3xl md:text-4xl font-black text-slate-900 tracking-tight">User Operations</h1>
-                    </div>
+                {!embedded && onGoBack && (
+                    <button onClick={onGoBack} className="flex items-center gap-2 text-text-500 hover:text-brand-600 text-sm font-semibold transition-all">
+                        <ArrowLeft size={16} /> Back to Panel
+                    </button>
+                )}
 
-                    <div className="flex flex-wrap bg-slate-200 p-1 rounded-xl w-fit">
+                {/* Toolbar: Status Tabs + Invite CTA */}
+                <div className="bg-brand-50/80 p-3.5 rounded-2xl border border-brand-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3 w-full">
+                    <div className="flex flex-wrap bg-surface-0 border border-brand-200 p-1 rounded-xl w-fit">
                         <button onClick={() => handleTabChange('active')}
-                            className={`px-4 md:px-6 py-2 rounded-lg font-bold text-xs md:text-sm transition-all ${activeTab === 'active' ? 'bg-white text-blue-600 shadow-sm' : 'text-slate-600'}`}>
+                            className={`px-3.5 py-1.5 rounded-lg font-semibold text-xs transition-all ${activeTab === 'active' ? 'bg-brand-600 text-white' : 'text-text-700 hover:bg-brand-50'}`}>
                             Active ({activeList.length})
                         </button>
                         <button onClick={() => handleTabChange('pending')}
-                            className={`px-4 md:px-6 py-2 rounded-lg font-bold text-xs md:text-sm transition-all ${activeTab === 'pending' ? 'bg-white text-orange-600 shadow-sm' : 'text-slate-600'}`}>
+                            className={`px-3.5 py-1.5 rounded-lg font-semibold text-xs transition-all ${activeTab === 'pending' ? 'bg-warning-bg text-warning-text border border-warning-border' : 'text-text-700 hover:bg-brand-50'}`}>
                             Requests ({pendingList.length})
                         </button>
                         <button onClick={() => handleTabChange('locked')}
-                            className={`px-4 md:px-6 py-2 rounded-lg font-bold text-xs md:text-sm transition-all flex items-center gap-1 md:gap-2 ${activeTab === 'locked' ? 'bg-white text-red-600 shadow-sm' : 'text-slate-600'}`}>
-                            <Lock size={14} /> Locked ({lockedList.length})
+                            className={`px-3.5 py-1.5 rounded-lg font-semibold text-xs transition-all flex items-center gap-1.5 ${activeTab === 'locked' ? 'bg-danger-bg text-danger-text border border-danger-border' : 'text-text-700 hover:bg-brand-50'}`}>
+                            <Lock size={12} /> Locked ({lockedList.length})
                         </button>
                     </div>
-                </div>
 
-                <div className="flex justify-start items-center gap-4 md:gap-8 mb-6">
                     <button
                         onClick={() => setIsInviteModalOpen(true)}
-                        className="flex items-center gap-2 bg-blue-600 text-white px-4 md:px-6 py-2.5 md:py-3 rounded-xl md:rounded-2xl font-black text-[11px] md:text-[12px] tracking-widest uppercase shadow-lg shadow-blue-200 hover:bg-blue-700 hover:-translate-y-0.5 transition-all"
+                        className="inline-flex items-center justify-center gap-1.5 bg-brand-600 text-white px-4 py-2 rounded-lg font-semibold text-xs hover:bg-brand-700 transition-all w-fit"
                     >
+                        <UserPlus size={15} />
                         Invite User
                     </button>
                 </div>
@@ -378,62 +382,76 @@ function ManageUsers({ onGoBack }) {
                     onInviteUser={handleInviteUser} 
                 />
 
-                <div className="bg-white rounded-2xl md:rounded-3xl shadow-xl border border-slate-200 overflow-hidden w-full flex flex-col">
+                <div className="bg-surface-0 rounded-2xl border border-brand-200 overflow-hidden w-full flex flex-col">
                     <div className="w-full max-w-full overflow-x-auto">
-                        <table className="w-full text-left min-w-[700px]">
+                        <table className="w-full text-left min-w-[680px]">
                             <thead>
-                                <tr className="bg-slate-50 border-b border-slate-200 text-slate-400 text-[10px] font-black tracking-widest">
-                                    <th className="px-6 py-4 md:py-5">User</th>
-                                    <th className="px-6 py-4 md:py-5 text-center">Role</th>
-                                    <th className="px-6 py-4 md:py-5 text-right">Actions</th>
+                                <tr className="bg-brand-50 border-b border-brand-200 text-brand-700 text-[11px] uppercase font-bold tracking-wider">
+                                    <th className="px-5 py-3.5">User</th>
+                                    <th className="px-5 py-3.5 text-center">Role</th>
+                                    <th className="px-5 py-3.5 text-right">Actions</th>
                                 </tr>
                             </thead>
-                            <tbody className="divide-y divide-slate-100">
-                                {paginatedUsers.length > 0 ? (
-                                    paginatedUsers.map((user) => (
-                                        <tr key={user.UserID} className="hover:bg-slate-50/50 transition-colors">
-                                            <td className="px-6 py-5 text-slate-900 font-bold">
+                            <tbody className="divide-y divide-border-200">
+                                {isLoading ? (
+                                    [...Array(5)].map((_, index) => (
+                                        <tr key={index} className="animate-pulse">
+                                            <td className="px-5 py-4">
                                                 <div className="flex items-center gap-3">
-                                                    <div className={`h-10 w-10 shrink-0 rounded-full flex items-center justify-center text-white ${user.Role.toUpperCase() === 'ADMIN' ? 'bg-blue-600' : 'bg-slate-400'}`}>
+                                                    <div className="h-9 w-9 rounded-full bg-surface-100 shrink-0" />
+                                                    <div className="space-y-1.5 flex-1">
+                                                        <div className="h-3.5 bg-surface-100 rounded w-36" />
+                                                        <div className="h-3 bg-surface-100 rounded w-48" />
+                                                    </div>
+                                                </div>
+                                            </td>
+                                            <td className="px-5 py-4 text-center"><div className="h-5 bg-surface-100 rounded-full w-24 mx-auto" /></td>
+                                            <td className="px-5 py-4 flex justify-end"><div className="h-7 bg-surface-100 rounded-lg w-24" /></td>
+                                        </tr>
+                                    ))
+                                ) : paginatedUsers.length > 0 ? (
+                                    paginatedUsers.map((user) => (
+                                        <tr key={user.UserID} className="hover:bg-surface-50 transition-colors">
+                                            <td className="px-5 py-4 text-text-900 font-semibold">
+                                                <div className="flex items-center gap-3">
+                                                    <div className={`h-9 w-9 shrink-0 rounded-full flex items-center justify-center text-white text-xs font-bold ${user.Role.toUpperCase() === 'ADMIN' ? 'bg-brand-600' : 'bg-text-500'}`}>
                                                         {user.Firstname?.charAt(0)}
                                                     </div>
                                                     <div className="flex flex-col">
-                                                        <span>{user.Firstname} {user.Surname}</span>
-                                                        <span className="text-xs font-normal text-slate-500">{user.UserEmail}</span>
+                                                        <span className="text-sm">{user.Firstname} {user.Surname}</span>
+                                                        <span className="text-xs font-normal text-text-500">{user.UserEmail}</span>
                                                     </div>
                                                 </div>
                                             </td>
                                             
-                                            <td className="px-6 py-5 text-center">
-                                                <span className={`px-3 py-1 rounded-full text-[12px] md:text-[14px] font-black ring-1 ${user.Role.toUpperCase() === 'ADMIN' ? 'bg-blue-50 text-blue-700 ring-blue-200' : 'bg-slate-50 text-slate-600 ring-slate-200'}`}>
+                                            <td className="px-5 py-4 text-center">
+                                                <span className={`px-2.5 py-1 rounded-full text-xs font-semibold ring-1 ${user.Role.toUpperCase() === 'ADMIN' ? 'bg-brand-50 text-brand-600 ring-brand-200' : 'bg-surface-100 text-text-700 ring-border-200'}`}>
                                                     {user.Role === 'admin' ? 'Administrator' : 'Standard User'}
                                                 </span>
                                             </td>
 
-                                            <td className="px-6 py-5">
-                                                <div className="flex justify-end gap-2 md:gap-3 items-center">
+                                            <td className="px-5 py-4">
+                                                <div className="flex justify-end gap-2 items-center">
                                                     
-                                                    {/* NEW CHECK: If this is the current user, just show a "You" badge */}
                                                     {user.UserID === currentUserId ? (
-                                                        <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest bg-slate-100 px-3 py-1.5 rounded-lg border border-slate-200 cursor-default select-none">
+                                                        <span className="text-[11px] font-semibold text-text-500 uppercase tracking-wider bg-surface-100 px-2.5 py-1 rounded-md border border-border-200 cursor-default select-none">
                                                             You
                                                         </span>
                                                     ) : (
-                                                        /* Otherwise, show all the normal action buttons */
                                                         <>
                                                             {activeTab === 'active' && (
                                                                 <>
                                                                     {confirmingAdminId === user.UserID ? (
-                                                                        <div className="flex gap-1 md:gap-2 animate-in slide-in-from-right-1">
+                                                                        <div className="flex gap-1.5">
                                                                             <button 
                                                                                 onClick={() => handleToggleAdmin(user)} 
-                                                                                className="bg-blue-600 text-white px-3 py-2 rounded-xl font-bold text-[10px] tracking-tight shadow-md hover:bg-blue-700 transition-all shrink-0"
+                                                                                className="bg-brand-600 text-white px-3 py-1.5 rounded-lg font-semibold text-xs hover:bg-brand-700 transition-all shrink-0"
                                                                             >
                                                                                 Confirm 
                                                                             </button>
                                                                             <button 
                                                                                 onClick={() => setConfirmingAdminId(null)}
-                                                                                className="bg-slate-100 text-slate-500 px-3 py-2 rounded-xl font-bold text-[10px] hover:bg-slate-200 transition-all shrink-0"
+                                                                                className="bg-surface-100 text-text-700 px-3 py-1.5 rounded-lg font-semibold text-xs hover:bg-border-200 transition-all shrink-0"
                                                                             >
                                                                                 Cancel
                                                                             </button>
@@ -444,29 +462,29 @@ function ManageUsers({ onGoBack }) {
                                                                                 setConfirmingAdminId(user.UserID);
                                                                                 setConfirmingDeleteId(null);
                                                                             }} 
-                                                                            className={`px-3 py-2 rounded-xl font-black text-[10px] tracking-wider transition-all shadow-sm ring-1 ring-inset whitespace-nowrap ${
+                                                                            className={`px-3 py-1.5 rounded-lg font-semibold text-xs transition-all ring-1 ring-inset whitespace-nowrap ${
                                                                                 user.Role.toUpperCase() === 'ADMIN' 
-                                                                                ? 'bg-red-50 text-red-600 ring-red-200 hover:bg-red-600 hover:text-white' 
-                                                                                : 'bg-blue-50 text-blue-600 ring-blue-200 hover:bg-blue-600 hover:text-white'
+                                                                                ? 'bg-danger-bg text-danger-text ring-danger-border hover:bg-danger-text hover:text-white' 
+                                                                                : 'bg-brand-50 text-brand-600 ring-brand-200 hover:bg-brand-600 hover:text-white'
                                                                             }`}
                                                                         >
                                                                             {user.Role.toUpperCase() === 'ADMIN' ? 'Remove Admin' : 'Make Admin'}
                                                                         </button>
                                                                     )}
 
-                                                                    <div className="w-[1px] h-4 bg-slate-200 mx-1" />
+                                                                    <div className="w-[1px] h-4 bg-border-200 mx-0.5" />
                                                                     
                                                                     {confirmingDeleteId === user.UserID ? (
-                                                                        <div className="flex gap-1 md:gap-2 animate-in slide-in-from-right-1">
+                                                                        <div className="flex gap-1.5">
                                                                             <button 
                                                                                 onClick={() => handleDeleteUser(user.UserID)} 
-                                                                                className="bg-red-600 text-white px-3 py-2 rounded-xl font-bold text-[10px] shrink-0"
+                                                                                className="bg-danger-text text-white px-3 py-1.5 rounded-lg font-semibold text-xs shrink-0 hover:bg-danger-text/90 transition-colors"
                                                                             >
                                                                                 Delete
                                                                             </button>
                                                                             <button 
                                                                                 onClick={() => setConfirmingDeleteId(null)} 
-                                                                                className="bg-slate-100 text-slate-500 px-3 py-2 rounded-xl font-bold text-[10px] shrink-0"
+                                                                                className="bg-surface-100 text-text-700 px-3 py-1.5 rounded-lg font-semibold text-xs hover:bg-border-200 shrink-0"
                                                                             >
                                                                                 Cancel
                                                                             </button>
@@ -477,26 +495,26 @@ function ManageUsers({ onGoBack }) {
                                                                                 setConfirmingDeleteId(user.UserID);
                                                                                 setConfirmingAdminId(null);
                                                                             }} 
-                                                                            className="p-2 text-slate-300 hover:text-red-600 transition-colors shrink-0"
+                                                                            className="p-1.5 text-text-500 hover:text-danger-text hover:bg-danger-bg rounded-lg transition-colors shrink-0"
                                                                             title="Delete User"
                                                                         >
-                                                                            <UserMinus size={18} />
+                                                                            <UserMinus size={16} />
                                                                         </button>
                                                                     )}
                                                                 </>
                                                             )}
 
                                                             {activeTab === 'pending' && (
-                                                                <div className="flex gap-1 md:gap-2">
+                                                                <div className="flex gap-1.5">
                                                                     <button
-                                                                        className="flex items-center gap-1 px-3 py-2 bg-green-50 text-green-700 rounded-xl font-black text-[10px] hover:bg-green-600 hover:text-white transition-all ring-1 ring-green-200"
+                                                                        className="px-3 py-1.5 bg-success-bg text-success-text rounded-lg font-semibold text-xs hover:bg-success-text hover:text-white transition-all ring-1 ring-success-border"
                                                                         onClick={() => handleApprove(user.UserID)} 
                                                                     >
                                                                         Approve
                                                                     </button>
 
                                                                     <button
-                                                                        className="flex items-center gap-1 px-3 py-2 bg-red-50 text-red-700 rounded-xl font-black text-[10px] hover:bg-red-600 hover:text-white transition-all ring-1 ring-red-200"
+                                                                        className="px-3 py-1.5 bg-danger-bg text-danger-text rounded-lg font-semibold text-xs hover:bg-danger-text hover:text-white transition-all ring-1 ring-danger-border"
                                                                         onClick={() => handleDeny(user.UserID)}
                                                                     >
                                                                         Deny
@@ -507,16 +525,16 @@ function ManageUsers({ onGoBack }) {
                                                             {activeTab === 'locked' && (
                                                                 <>
                                                                     {confirmingUnlockId === user.UserID ? (
-                                                                        <div className="flex gap-1 md:gap-2 animate-in slide-in-from-right-1">
+                                                                        <div className="flex gap-1.5">
                                                                             <button 
                                                                                 onClick={() => handleUnlockUser(user)}
-                                                                                className="bg-emerald-600 text-white px-3 py-2 rounded-xl font-bold text-[10px] tracking-tight shadow-md hover:bg-emerald-700 transition-all shrink-0"
+                                                                                className="bg-success-text text-white px-3 py-1.5 rounded-lg font-semibold text-xs hover:bg-success-text/90 transition-all shrink-0"
                                                                             >
                                                                                 Confirm
                                                                             </button>
                                                                             <button 
                                                                                 onClick={() => setConfirmingUnlockId(null)}
-                                                                                className="bg-slate-100 text-slate-500 px-3 py-2 rounded-xl font-bold text-[10px] hover:bg-slate-200 transition-all shrink-0"
+                                                                                className="bg-surface-100 text-text-700 px-3 py-1.5 rounded-lg font-semibold text-xs hover:bg-border-200 transition-all shrink-0"
                                                                             >
                                                                                 Cancel
                                                                             </button>
@@ -524,7 +542,7 @@ function ManageUsers({ onGoBack }) {
                                                                     ) : (
                                                                         <button 
                                                                             onClick={() => setConfirmingUnlockId(user.UserID)}
-                                                                            className="px-3 py-2 rounded-xl font-black text-[10px] tracking-wider transition-all shadow-sm ring-1 ring-inset bg-emerald-50 text-emerald-600 ring-emerald-200 hover:bg-emerald-600 hover:text-white whitespace-nowrap shrink-0"
+                                                                            className="px-3 py-1.5 rounded-lg font-semibold text-xs transition-all ring-1 ring-inset bg-success-bg text-success-text ring-success-border hover:bg-success-text hover:text-white whitespace-nowrap shrink-0"
                                                                         >
                                                                             Unlock User
                                                                         </button>
@@ -539,7 +557,7 @@ function ManageUsers({ onGoBack }) {
                                     ))
                                 ) : (
                                     <tr>
-                                        <td colSpan="3" className="px-6 py-8 text-center text-slate-500 font-medium">
+                                        <td colSpan="3" className="px-6 py-12 text-center text-text-500 text-sm">
                                             No users found in this category.
                                         </td>
                                     </tr>
@@ -550,8 +568,8 @@ function ManageUsers({ onGoBack }) {
 
                     {/* Pagination Controls */}
                     {totalPages > 1 && (
-                        <div className="flex items-center justify-between px-6 py-4 border-t border-slate-100 bg-slate-50">
-                            <span className="text-xs md:text-sm font-bold text-slate-500">
+                        <div className="flex items-center justify-between px-5 py-3.5 border-t border-border-200 bg-surface-50">
+                            <span className="text-xs font-medium text-text-500">
                                 Showing {startIndex + 1} to {Math.min(startIndex + itemsPerPage, displayedUsers.length)} of {displayedUsers.length}
                             </span>
                             
@@ -559,16 +577,16 @@ function ManageUsers({ onGoBack }) {
                                 <button
                                     onClick={() => setCurrentPage(p => Math.max(1, p - 1))}
                                     disabled={currentPage === 1}
-                                    className="flex items-center gap-1 px-3 py-2 rounded-lg bg-white border border-slate-200 text-slate-600 text-xs font-bold hover:bg-slate-50 disabled:opacity-50 disabled:cursor-not-allowed transition-all"
+                                    className="flex items-center gap-1 px-3 py-1.5 rounded-lg bg-surface-0 border border-border-200 text-text-700 text-xs font-semibold hover:bg-surface-100 disabled:opacity-50 disabled:cursor-not-allowed transition-all"
                                 >
-                                    <ChevronLeft size={16} /> Prev
+                                    <ChevronLeft size={14} /> Prev
                                 </button>
                                 <button
                                     onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))}
                                     disabled={currentPage === totalPages}
-                                    className="flex items-center gap-1 px-3 py-2 rounded-lg bg-white border border-slate-200 text-slate-600 text-xs font-bold hover:bg-slate-50 disabled:opacity-50 disabled:cursor-not-allowed transition-all"
+                                    className="flex items-center gap-1 px-3 py-1.5 rounded-lg bg-surface-0 border border-border-200 text-text-700 text-xs font-semibold hover:bg-surface-100 disabled:opacity-50 disabled:cursor-not-allowed transition-all"
                                 >
-                                    Next <ChevronRight size={16} />
+                                    Next <ChevronRight size={14} />
                                 </button>
                             </div>
                         </div>
@@ -576,10 +594,9 @@ function ManageUsers({ onGoBack }) {
                 </div>
             </div>
 
-            {/* Existing Success Toasts */}
             {toast && (
-                <div className={`fixed bottom-8 left-1/2 transform -translate-x-1/2 px-6 py-3 rounded-2xl shadow-2xl font-bold text-sm flex items-center gap-3 transition-all animate-in fade-in slide-in-from-bottom-8 z-50 whitespace-nowrap ${
-                    toast.type === 'error' ? 'bg-red-600 text-white' : 'bg-slate-900 text-white'
+                <div className={`fixed bottom-6 left-1/2 transform -translate-x-1/2 px-5 py-2.5 rounded-xl font-semibold text-xs flex items-center gap-2 z-50 whitespace-nowrap ${
+                    toast.type === 'error' ? 'bg-danger-text text-white' : 'bg-brand-700 text-white'
                 }`}>
                     {toast.message}
                 </div>

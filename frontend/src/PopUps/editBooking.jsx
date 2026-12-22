@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { CheckCircle2, AlertCircle, X, BookOpen, AlignLeft } from 'lucide-react';
+import { X, BookOpen, AlignLeft, Trash2, Calendar, Clock } from 'lucide-react';
 import fetchData from '../DAL/FetchData';
 import ErrorPopup from './ErrorPopUp';
 import {
@@ -9,15 +9,15 @@ import {
 } from '../lib/validation';
 
 const INPUT_STYLE = `
-  w-full pl-11 pr-4 py-3 bg-gray-50 border border-gray-200
-  rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500
-  focus:bg-white outline-none transition-all duration-200
-  text-gray-900 placeholder:text-gray-400
+  w-full pl-10 pr-3.5 py-2.5 bg-surface-0 border border-border-200 hover:border-border-300
+  rounded-lg focus:border-brand-500
+  outline-none transition-all duration-150 text-sm
+  text-text-900 placeholder:text-text-500
 `;
 
-const LABEL_STYLE = "text-[13px] font-bold text-gray-500 ml-1 uppercase tracking-wider";
+const LABEL_STYLE = "block text-xs font-semibold text-text-700 mb-1.5";
 
-function PopUp({ isOpen, onClose, type = 'success', title = '', BookingID, description = '' }) {
+function PopUp({ isOpen, onClose, type = 'success', title = '', BookingID, description = '', bookingDate = '', timeDuration = '' }) {
   const isSuccess = type === 'success';
   const [stateDescription, setDescription] = useState(description);
   const [bookingTitle, setTitle] = useState(title);
@@ -35,31 +35,48 @@ function PopUp({ isOpen, onClose, type = 'success', title = '', BookingID, descr
 
   if (!isOpen) return null;
 
-
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/40 backdrop-blur-md animate-in fade-in duration-300">
-      <div className="bg-white rounded-[2rem] p-8 max-w-md w-full shadow-2xl transform animate-in zoom-in-95 slide-in-from-bottom-4 duration-300 border border-white/20">
-
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-text-900/45">
+      <div className="bg-surface-0 rounded-2xl max-w-md w-full border border-border-200 overflow-hidden animate-slide-up">
         {/* Header */}
-        <div className="flex items-center justify-between mb-8">
-          <h3 className="text-2xl font-extrabold text-gray-900 tracking-tight">
-            Edit a booking
-          </h3>
+        <div className="px-6 py-4 border-b border-brand-700 flex items-center justify-between bg-brand-600 text-white">
+          <div>
+            <h3 className="text-lg font-bold text-white tracking-tight">
+              Edit Booking
+            </h3>
+            {(bookingDate || timeDuration) && (
+              <div className="flex items-center gap-3 mt-1 text-xs font-medium text-brand-200">
+                {bookingDate && (
+                  <span className="inline-flex items-center gap-1">
+                    <Calendar size={12} />
+                    {bookingDate}
+                  </span>
+                )}
+                {timeDuration && (
+                  <span className="inline-flex items-center gap-1">
+                    <Clock size={12} />
+                    {timeDuration}
+                  </span>
+                )}
+              </div>
+            )}
+          </div>
           <button
             onClick={onClose}
-            className="p-2 rounded-full hover:bg-gray-100 transition-colors text-gray-400 hover:text-gray-600"
+            className="p-1.5 rounded-lg hover:bg-white/15 transition-colors text-brand-200 hover:text-white"
+            aria-label="Close"
           >
-            <X size={20} />
+            <X size={18} />
           </button>
         </div>
 
         {/* Form Body */}
-        <div className="space-y-6 mb-8">
-          <div className="space-y-2">
+        <div className="p-6 space-y-5">
+          <div>
             <label className={LABEL_STYLE}>Booking Title</label>
             <div className="relative group">
-              <div className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400 group-focus-within:text-blue-500 transition-colors">
-                <BookOpen size={18} />
+              <div className="absolute left-3.5 top-1/2 -translate-y-1/2 text-text-500 group-focus-within:text-brand-500 transition-colors">
+                <BookOpen size={16} />
               </div>
               <input
                 type="text"
@@ -72,11 +89,11 @@ function PopUp({ isOpen, onClose, type = 'success', title = '', BookingID, descr
             </div>
           </div>
 
-          <div className="space-y-2">
+          <div>
             <label className={LABEL_STYLE}>Description</label>
             <div className="relative group">
-              <div className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400 group-focus-within:text-blue-500 transition-colors">
-                <AlignLeft size={18} />
+              <div className="absolute left-3.5 top-1/2 -translate-y-1/2 text-text-500 group-focus-within:text-brand-500 transition-colors">
+                <AlignLeft size={16} />
               </div>
               <input
                 type="text"
@@ -89,69 +106,72 @@ function PopUp({ isOpen, onClose, type = 'success', title = '', BookingID, descr
           </div>
         </div>
 
-        {/* Actions */}
-        <div className="space-y-3">
+        {/* Footer */}
+        <div className="px-6 py-4 bg-surface-50 border-t border-border-200 flex items-center justify-between gap-3">
           <button
             onClick={async () => {
-              const titleCheck = validateBookingTitle(bookingTitle);
-              if (!titleCheck.isValid) {
-                setErrorMessage(titleCheck.error);
-                setErrorPopup(true);
-                return;
-              }
-
-              const descCheck = validateBookingDescription(stateDescription);
-              if (!descCheck.isValid) {
-                setErrorMessage(descCheck.error);
-                setErrorPopup(true);
-                return;
-              }
-
               const idCheck = validateId(BookingID, 'Booking ID');
               if (!idCheck.isValid) {
                 setErrorMessage(idCheck.error);
                 setErrorPopup(true);
                 return;
               }
-
-              await fetchData.updateBooking(idCheck.value, titleCheck.value, descCheck.value);
+              await fetchData.deleteBooking(idCheck.value);
               onClose();
             }}
-            className={`w-full py-4 px-6 font-bold rounded-2xl transition-all shadow-lg shadow-blue-200 active:scale-[0.98] ${
-              isSuccess ? 'bg-blue-600 hover:bg-blue-700' : 'bg-red-600 hover:bg-red-700'
-            } text-white text-lg`}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-lg bg-danger-bg text-danger-text border border-danger-border text-xs font-semibold hover:bg-danger-text hover:text-white transition-colors"
           >
-            Update Booking
+            <Trash2 size={14} />
+            Delete
           </button>
 
-          <button
+          <div className="flex items-center gap-2">
+            <button
+              onClick={onClose}
+              className="px-4 py-2.5 rounded-lg text-sm font-semibold text-text-700 bg-surface-0 border border-border-300 hover:bg-surface-100 transition-colors"
+            >
+              Cancel
+            </button>
+            <button
               onClick={async () => {
+                const titleCheck = validateBookingTitle(bookingTitle);
+                if (!titleCheck.isValid) {
+                  setErrorMessage(titleCheck.error);
+                  setErrorPopup(true);
+                  return;
+                }
+
+                const descCheck = validateBookingDescription(stateDescription);
+                if (!descCheck.isValid) {
+                  setErrorMessage(descCheck.error);
+                  setErrorPopup(true);
+                  return;
+                }
+
                 const idCheck = validateId(BookingID, 'Booking ID');
                 if (!idCheck.isValid) {
                   setErrorMessage(idCheck.error);
                   setErrorPopup(true);
                   return;
                 }
-                await fetchData.deleteBooking(idCheck.value);
+
+                await fetchData.updateBooking(idCheck.value, titleCheck.value, descCheck.value);
                 onClose();
               }}
-              className="w-full py-3 px-4 rounded-2xl bg-red-600 text-white font-bold transition-all duration-200 hover:bg-red-700 hover:shadow-lg active:scale-[0.98]"
+              className={`px-4 py-2.5 text-sm font-semibold rounded-lg transition-all ${
+                isSuccess ? 'bg-brand-600 hover:bg-brand-700' : 'bg-danger-text hover:bg-danger-text/90'
+              } text-white`}
             >
-            Delete
+              Save Changes
             </button>
-          <button
-            onClick={onClose}
-            className="w-full py-3 px-4 rounded-2xl text-gray-500 font-bold transition-all duration-200 hover:bg-gray-50 hover:text-gray-800"
-          >
-            Cancel
-          </button>
+          </div>
         </div>
       </div>
 
-      <ErrorPopup 
-        isOpen={errorPopUp} 
-        message={errorMessage} 
-        onClose={() => setErrorPopup(false)} 
+      <ErrorPopup
+        isOpen={errorPopUp}
+        message={errorMessage}
+        onClose={() => setErrorPopup(false)}
       />
     </div>
   );

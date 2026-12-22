@@ -1,6 +1,7 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { Routes, Route, Navigate } from 'react-router-dom';
 import { supabase } from './supabaseClient';
+import { cacheClear } from './lib/cache';
 
 import MainScreen from './MainScreen';
 import LoginPage from './LoginPage';
@@ -11,16 +12,23 @@ import UpdatePassword from './UpdatePassword';
 function AuthFlow() {
     const [session, setSession] = useState(null);
     const [loading, setLoading] = useState(true);
+    const activeUserIdRef = useRef(null);
 
     useEffect(() => {
         // 1. Check for active session on load
         supabase.auth.getSession().then(({ data: { session } }) => {
+            activeUserIdRef.current = session?.user?.id || null;
             setSession(session);
             setLoading(false);
         });
 
-        // 2. Listen for changes (Login, Logout, Invite Link success)
-        const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
+        // 2. Listen for changes (Login, Logout, User switch) and wipe memory cache on sign-out or user change
+        const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
+            const nextUserId = session?.user?.id || null;
+            if (event === 'SIGNED_OUT' || (activeUserIdRef.current && activeUserIdRef.current !== nextUserId)) {
+                cacheClear();
+            }
+            activeUserIdRef.current = nextUserId;
             setSession(session);
             setLoading(false);
         });
@@ -31,8 +39,9 @@ function AuthFlow() {
     // 3. Loading Screen (Crucial for Invite Links)
     if (loading) {
         return (
-            <div className="flex h-screen items-center justify-center bg-gray-50">
-                <div className="text-xl font-semibold text-gray-600">Loading...</div>
+            <div className="flex h-screen flex-col items-center justify-center bg-surface-50 gap-3">
+                <div className="animate-spin rounded-full h-9 w-9 border-2 border-border-200 border-t-brand-600" />
+                <div className="text-sm font-medium text-text-500">Loading workspace...</div>
             </div>
         );
     }
@@ -58,7 +67,7 @@ function AuthFlow() {
                 />
 
                 {/* SIGNUP PATH (For Invites): 
-                   This must be accessible even if 'session' is null initially,
+                   This must be accessible even if'session' is null initially,
                    because the Invite Token is processed on this page.
                 */}
                 <Route 

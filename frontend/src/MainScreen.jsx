@@ -1,15 +1,25 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { User, Settings, LogOut, Filter, Calendar, Clock, RefreshCw, Mail } from 'lucide-react';
+import {
+    Search, Calendar, Clock, RefreshCw, Mail, LogOut,
+    ChevronLeft, ChevronRight, Users, Building2, X, Plus
+} from 'lucide-react';
 import AdminPage from './Admin.jsx';
 import fetchData from './DAL/FetchData.js';
 import timeCalcs from './calculations/TimeCalcs.js';
 import PopUp from './PopUps/BookRoom.jsx';
 import ErrorPopUp from './PopUps/ErrorPopUp.jsx';
 import ProfilePage from './profile.jsx';
+import AppShell from './components/layout/AppShell.jsx';
 import { supabase } from './supabaseClient';
 import { getUserColour } from './colourUtils';
 import { validateSearchTerm, validateDate } from './lib/validation.js';
+
+function shiftDate(dateStr, days) {
+    const d = new Date(dateStr + 'T12:00:00');
+    d.setDate(d.getDate() + days);
+    return d.toISOString().split('T')[0];
+}
 
 function Menu(props) {
     const [rooms, setRooms] = useState([]);
@@ -36,22 +46,26 @@ function Menu(props) {
         return d.toISOString().split('T')[0];
     });
 
-    // 1. Load Initial Rooms & Categories
+    // 1. Load Initial Rooms & Categories in parallel
     useEffect(() => {
+        let isMounted = true;
         async function getRoomsToDisplay() {
-            const data = await fetchData.getRooms();
-            setRooms(data || []);
-            if (data && data.length > 0 && !selectedRoomForWeek) {
-                setSelectedRoomForWeek(data[0].RoomID);
+            const [roomsData, catData] = await Promise.all([
+                fetchData.getRooms(),
+                fetchData.getCategories()
+            ]);
+            if (!isMounted) return;
+            setRooms(roomsData || []);
+            if (roomsData && roomsData.length > 0 && !selectedRoomForWeek) {
+                setSelectedRoomForWeek(roomsData[0].RoomID);
             }
-            if (data === null) {
+            if (roomsData === null) {
                 handleErrorMessage('Your account setup is not complete. Contact your admin');
             }
-            
-            const catData = await fetchData.getCategories();
             if (catData) setCategories(catData);
         }
         getRoomsToDisplay();
+        return () => { isMounted = false; };
     }, []);
 
     const [popupConfig, setPopupConfig] = useState({
@@ -60,7 +74,7 @@ function Menu(props) {
         title: '',
         message: '',
         roomID: 0,
-        bookingDate: '', 
+        bookingDate: '',
         timeDuration: ''
     });
 
@@ -70,15 +84,15 @@ function Menu(props) {
     };
 
     // 2. Load Bookings (Initial Fetch)
-    const loadData = async (showLoadingScreen = true) => {
-        if (showLoadingScreen) {
-            setIsLoading(true);
-        }
-        
+    const loadData = async (showLoadingScreen = true, forceRefresh = false) => {
         const activeRoomID = selectedRoomForWeek || (rooms.length > 0 ? rooms[0].RoomID : null);
         if (!activeRoomID && props.viewType === 'week') {
             if (showLoadingScreen) setIsLoading(false);
             return;
+        }
+
+        if (showLoadingScreen) {
+            setIsLoading(true);
         }
 
         try {
@@ -86,42 +100,48 @@ function Menu(props) {
             if (props.viewType === 'week') {
                 const startDate = new Date(weekDays[0]);
                 const endDate = new Date(weekDays[6]);
-                data = await fetchData.fetchBookingsWeek(activeRoomID, startDate.toISOString().split('T')[0], endDate.toISOString().split('T')[0]);
+                data = await fetchData.fetchBookingsWeek(
+                    activeRoomID,
+                    startDate.toISOString().split('T')[0],
+                    endDate.toISOString().split('T')[0],
+                    forceRefresh
+                );
             } else {
-                data = await fetchData.fetchBookings(props.viewDate, props.viewType);
+                data = await fetchData.fetchBookings(props.viewDate, forceRefresh);
             }
             setBookings([...(data || [])]);
         } catch (error) {
             console.error("Failed to load bookings", error);
         } finally {
             if (showLoadingScreen) {
-                setTimeout(() => setIsLoading(false), 300);
+                setIsLoading(false);
             }
         }
     };
 
     useEffect(() => {
-        if (rooms.length > 0) {
+        if (props.viewType === 'day' || rooms.length > 0) {
             loadData(true);
         }
     }, [props.viewDate, props.viewType, selectedRoomForWeek, rooms]);
 
-
     useEffect(() => {
         if (!rooms || rooms.length === 0) return;
-        const orgRoomIds = rooms.map(r => r.RoomID).join(',');
+        const orgRoomIds = rooms.map(r => r.RoomID).join(', ');
 
         const bookingSubscription = supabase
             .channel('public-Booking-changes')
             .on(
-                'postgres_changes',
-                { 
-                    event: '*', 
-                    schema: 'public', 
+               'postgres_changes',
+                {
+                    event: '*',
+                    schema: 'public',
                     table: 'Booking',
-                    filter: `RoomID=in.(${orgRoomIds})` 
+                    filter: `RoomID=in.(${orgRoomIds})`
                 },
                 async (payload) => {
+                    fetchData.invalidateBookingCaches();
+
                     if (payload.eventType === 'INSERT') {
                         const newBooking = payload.new;
                         const userData = await fetchData.getUserPublicInfo(newBooking.UserID);
@@ -139,7 +159,7 @@ function Menu(props) {
                     }
 
                     if (payload.eventType === 'UPDATE') {
-                        setBookings(prev => prev.map(b => 
+                        setBookings(prev => prev.map(b =>
                             b.BookingID === payload.new.BookingID ? { ...b, ...payload.new } : b
                         ));
                     }
@@ -147,10 +167,8 @@ function Menu(props) {
             )
             .subscribe();
 
-        // Cleanup the WebSocket
         return () => supabase.removeChannel(bookingSubscription);
-        
-    }, [rooms]); 
+    }, [rooms]);
 
     // 4. Drag & Drop Handlers
     useEffect(() => {
@@ -181,17 +199,17 @@ function Menu(props) {
 
     const openDragBooking = () => {
         if (!dragState.isDragging || dragState.startIdx === -1) return;
-        
+
         const minIdx = Math.min(dragState.startIdx, dragState.currentIdx);
         const maxIdx = Math.max(dragState.startIdx, dragState.currentIdx);
-        
+
         const startTime = props.timePeriods[minIdx].substring(0, 5);
-        
+
         let endTime = "";
         if (maxIdx + 1 < props.timePeriods.length) {
             endTime = props.timePeriods[maxIdx + 1].substring(0, 5);
         } else {
-            const [h, m] = props.timePeriods[maxIdx].substring(0, 5).split(':').map(Number);
+            const [h, m] = props.timePeriods[maxIdx].substring(0, 5).split(': ').map(Number);
             endTime = `${String((h + 1) % 24).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
         }
 
@@ -202,7 +220,7 @@ function Menu(props) {
         setPopupConfig({
             isOpen: true,
             type: 'success',
-            title: 'Make a booking',
+            title: 'New Booking',
             message: `Booking for ${exactColumnDate}`,
             roomID: currentRoomID,
             bookingDate: exactColumnDate,
@@ -220,20 +238,31 @@ function Menu(props) {
         return matchesSearch && matchesCategory && matchesCapacity;
     });
 
+    const hasActiveFilters = props.roomFilter !== '' || props.categoryFilter !== 'All' || props.capacityFilter !== '';
+    const todayStr = new Date().toISOString().split('T')[0];
+
+    const formattedHeaderDate = props.viewType === 'day'
+        ? new Date(props.viewDate + 'T12:00:00').toLocaleDateString('en-GB', {
+            weekday: 'long',
+            day: 'numeric',
+            month: 'long',
+            year: 'numeric'
+        })
+        : `${new Date(weekDays[0] + 'T12:00:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })} – ${new Date(weekDays[6] + 'T12:00:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}`;
+
     const bookingMap = {};
 
     (bookings || []).forEach(b => {
         const dbDate = new Date(b.BookingDate).toISOString().split('T')[0];
-        
         const startStr = b.BookingStartTime ? b.BookingStartTime.substring(0, 5) : null;
         const endStr = b.BookingEndTime ? b.BookingEndTime.substring(0, 5) : null;
 
         if (startStr && endStr) {
             let isInsideBooking = false;
-            
+
             props.timePeriods.forEach((period) => {
                 const currentPeriod = period.substring(0, 5);
-                
+
                 if (currentPeriod === startStr) isInsideBooking = true;
                 if (currentPeriod === endStr) isInsideBooking = false;
 
@@ -249,195 +278,318 @@ function Menu(props) {
     });
 
     return (
-        <div className="min-h-screen bg-gray-50 flex flex-col items-center select-none w-full max-w-[100vw] overflow-x-hidden">
-            <div className="w-full max-w-5xl px-4 pt-6 flex flex-col gap-4">
-                <div className="relative overflow-hidden bg-white/40 backdrop-blur-md rounded-2xl p-5 border border-white/60 shadow-sm">
-                    <div className="relative flex items-center justify-between">
-                        <div className="flex flex-col gap-0.5">
-                            <h1 className="text-xl font-light text-slate-800 tracking-tight">Booking Page</h1>
+        <div className="flex-1 flex flex-col select-none w-full">
+            {/* Page Header & Controls */}
+            <div className="max-w-[1800px] mx-auto w-full px-3 sm:px-5 lg:px-6 pt-5 pb-3 space-y-3">
+                <div className="bg-brand-600 rounded-2xl p-5 sm:p-6 text-white flex flex-col md:flex-row md:items-center justify-between gap-4">
+                    <div>
+                        <h1 className="text-2xl font-bold text-white tracking-tight">Room Schedule</h1>
+                        <p className="text-sm text-brand-200 mt-0.5">
+                            <span className="font-semibold text-white">{formattedHeaderDate}</span>
+                        </p>
+                    </div>
+
+                    {/* Date Navigator + View Switcher */}
+                    <div className="flex flex-wrap items-center gap-2">
+                        <div className="inline-flex items-center bg-brand-700/70 border border-white/15 rounded-lg overflow-hidden">
+                            <button
+                                onClick={() => props.setViewDate(shiftDate(props.viewDate, props.viewType === 'week' ? -7 : -1))}
+                                className="p-2 text-brand-200 hover:text-white hover:bg-white/10 transition-colors border-r border-white/15"
+                                aria-label="Previous"
+                                title={props.viewType === 'week' ? 'Previous week' : 'Previous day'}
+                            >
+                                <ChevronLeft size={16} />
+                            </button>
+                            <button
+                                onClick={() => props.setViewDate(todayStr)}
+                                className="px-3 py-1.5 text-xs font-semibold text-white hover:bg-white/10 transition-colors border-r border-white/15"
+                            >
+                                Today
+                            </button>
+                            <button
+                                onClick={() => props.setViewDate(shiftDate(props.viewDate, props.viewType === 'week' ? 7 : 1))}
+                                className="p-2 text-brand-200 hover:text-white hover:bg-white/10 transition-colors"
+                                aria-label="Next"
+                                title={props.viewType === 'week' ? 'Next week' : 'Next day'}
+                            >
+                                <ChevronRight size={16} />
+                            </button>
                         </div>
-                        <div className="flex flex-col items-end">
-                            <span className="text-lg md:text-xl font-semibold text-slate-600">
-                                {new Date(props.viewDate).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}
-                            </span>
+
+                        <div className="relative">
+                            <Calendar size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-brand-600 pointer-events-none" />
+                            <input
+                                type="date"
+                                value={props.viewDate}
+                                onChange={(e) => {
+                                    const val = validateDate(e.target.value, 'View date');
+                                    if (val.isValid) {
+                                        props.setViewDate(e.target.value);
+                                    }
+                                }}
+                                className="bg-surface-0 border border-white/20 rounded-lg pl-9 pr-3 py-1.5 text-xs font-semibold text-text-900 outline-none min-w-[176px] transition-all"
+                            />
+                        </div>
+
+                        {/* Day / Week Segmented Control */}
+                        <div className="inline-flex bg-brand-700/70 p-0.5 rounded-lg border border-white/15">
+                            <button
+                                onClick={() => props.setViewType('day')}
+                                className={`px-3 py-1.5 rounded-md text-xs font-semibold transition-all ${
+                                    props.viewType === 'day'
+                                        ? 'bg-surface-0 text-brand-700'
+                                        : 'text-brand-200 hover:text-white'
+                                }`}
+                            >
+                                Day
+                            </button>
+                            <button
+                                onClick={() => props.setViewType('week')}
+                                className={`px-3 py-1.5 rounded-md text-xs font-semibold transition-all ${
+                                    props.viewType === 'week'
+                                        ? 'bg-surface-0 text-brand-700'
+                                        : 'text-brand-200 hover:text-white'
+                                }`}
+                            >
+                                Week
+                            </button>
                         </div>
                     </div>
                 </div>
 
-                <div className="bg-white p-3 rounded-xl shadow-sm border border-gray-100 flex flex-wrap items-center gap-3 w-full">
-                    <div className="relative flex-1 min-w-[140px]">
-                        <Filter size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
-                        <input
-                            type="text"
-                            value={props.roomFilter}
-                            maxLength={100}
-                            onChange={(e) => {
-                                const val = validateSearchTerm(e.target.value, 100);
-                                if (val.isValid) {
-                                    props.setRoomFilter(val.value);
-                                }
-                            }}
-                            className="w-full pl-9 pr-3 py-2 bg-gray-50 border border-gray-200 rounded-lg outline-none text-sm focus:ring-2 focus:ring-blue-500/20"
-                            placeholder="Find Room"
-                        />
-                    </div>
+                {/* Filter Bar */}
+                <div className="bg-brand-50/80 p-3 rounded-xl border border-brand-200 flex flex-wrap items-center gap-2.5">
+                    {props.viewType === 'day' ? (
+                        <>
+                            <div className="relative flex-1 min-w-[180px]">
+                                <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-brand-500" />
+                                <input
+                                    type="text"
+                                    value={props.roomFilter}
+                                    maxLength={100}
+                                    onChange={(e) => {
+                                        const val = validateSearchTerm(e.target.value, 100);
+                                        if (val.isValid) {
+                                            props.setRoomFilter(val.value);
+                                        }
+                                    }}
+                                    className="w-full pl-9 pr-3 py-2 bg-surface-0 border border-brand-200 hover:border-brand-500 rounded-lg outline-none text-xs font-medium text-text-900 placeholder:text-text-500 focus:border-brand-500 transition-all"
+                                    placeholder="Search rooms by name..."
+                                />
+                            </div>
 
-                    <select
-                        value={props.categoryFilter}
-                        onChange={(e) => props.setCategoryFilter(e.target.value)}
-                        className="bg-gray-50 border border-gray-200 rounded-lg px-3 py-2 text-sm font-bold text-slate-600 outline-none focus:ring-2 focus:ring-blue-500/20 cursor-pointer"
-                    >
-                        <option value="All">All Categories</option>
-                        {categories.map(cat => (
-                            <option key={cat.id} value={cat.id}>{cat.name}</option>
-                        ))}
-                    </select>
+                            <select
+                                value={props.categoryFilter}
+                                onChange={(e) => props.setCategoryFilter(e.target.value)}
+                                className="bg-surface-0 border border-brand-200 hover:border-brand-500 rounded-lg px-3 py-2 text-xs font-semibold text-text-700 outline-none focus:border-brand-500 cursor-pointer transition-all"
+                            >
+                                <option value="All">All Categories</option>
+                                {categories.map(cat => (
+                                    <option key={cat.id} value={cat.id}>{cat.name}</option>
+                                ))}
+                            </select>
 
-                    <select
-                        value={props.capacityFilter}
-                        onChange={(e) => props.setCapacityFilter(e.target.value)}
-                        className="bg-gray-50 border border-gray-200 rounded-lg px-3 py-2 text-sm font-bold text-slate-600 outline-none focus:ring-2 focus:ring-blue-500/20 cursor-pointer"
-                    >
-                        <option value="">Any Capacity</option>
-                        <option value="20">20+ Seats</option>
-                        <option value="30">30+ Seats</option>
-                        <option value="50">50+ Seats</option>
-                        <option value="100">100+ Seats</option>
-                    </select>
-                                        
-                    <div className="relative">
-                        <Calendar size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
-                        <input
-                            type="date"
-                            value={props.viewDate}
-                            onChange={(e) => {
-                                const val = validateDate(e.target.value, 'View date');
-                                if (val.isValid) {
-                                    props.setViewDate(e.target.value);
-                                }
-                            }}
-                            className="bg-gray-50 border border-gray-200 rounded-lg pl-9 pr-2 py-2 text-sm outline-none focus:ring-2 focus:ring-blue-500/20 w-[160px]" 
-                        />
-                    </div>
+                            <select
+                                value={props.capacityFilter}
+                                onChange={(e) => props.setCapacityFilter(e.target.value)}
+                                className="bg-surface-0 border border-brand-200 hover:border-brand-500 rounded-lg px-3 py-2 text-xs font-semibold text-text-700 outline-none focus:border-brand-500 cursor-pointer transition-all"
+                            >
+                                <option value="">Any Capacity</option>
+                                <option value="20">20+ Seats</option>
+                                <option value="30">30+ Seats</option>
+                                <option value="50">50+ Seats</option>
+                                <option value="100">100+ Seats</option>
+                            </select>
 
-                    <select
-                        value={props.viewType}
-                        onChange={(e) => props.setViewType(e.target.value)}
-                        className="bg-gray-50 border border-gray-200 rounded-lg px-3 py-2 text-sm font-bold text-slate-600 outline-none focus:ring-2 focus:ring-blue-500/20 cursor-pointer"
-                    >
-                        <option value="day">Day</option>
-                        <option value="week">Week</option>
-                    </select>
+                            {hasActiveFilters && (
+                                <button
+                                    onClick={() => {
+                                        props.setRoomFilter('');
+                                        props.setCategoryFilter('All');
+                                        props.setCapacityFilter('');
+                                    }}
+                                    className="inline-flex items-center gap-1 px-2.5 py-2 rounded-lg text-xs font-semibold text-brand-700 hover:bg-brand-200/40 transition-colors"
+                                >
+                                    <X size={13} />
+                                    Reset
+                                </button>
+                            )}
 
-                    {props.viewType === 'week' && (
-                        <select
-                            value={selectedRoomForWeek || ""}
-                            onChange={(e) => setSelectedRoomForWeek(parseInt(e.target.value))}
-                            className="bg-blue-50 border border-blue-100 text-blue-600 rounded-lg px-3 py-2 text-sm font-bold outline-none cursor-pointer flex-1 min-w-[120px]"
-                        >
-                            {rooms.map(r => (
-                                <option key={r.RoomID} value={r.RoomID}>
-                                    {r.RoomName}
-                                </option>
-                            ))}
-                        </select>
+                            <span className="ml-auto text-xs font-semibold text-brand-700 bg-surface-0 border border-brand-200 px-2.5 py-1 rounded-md hidden sm:inline">
+                                {filteredRooms.length} {filteredRooms.length === 1 ? 'room' : 'rooms'}
+                            </span>
+                        </>
+                    ) : (
+                        <div className="flex items-center gap-3 w-full">
+                            <span className="text-xs font-semibold text-brand-700 uppercase tracking-wider shrink-0">
+                                Viewing Room:
+                            </span>
+                            <select
+                                value={selectedRoomForWeek || ""}
+                                onChange={(e) => setSelectedRoomForWeek(parseInt(e.target.value))}
+                                className="bg-surface-0 border border-brand-500 text-brand-700 rounded-lg px-3.5 py-2 text-xs font-bold outline-none cursor-pointer min-w-[200px]"
+                            >
+                                {rooms.map(r => (
+                                    <option key={r.RoomID} value={r.RoomID}>
+                                        {r.RoomName} ({r.Capacity} seats)
+                                    </option>
+                                ))}
+                            </select>
+                        </div>
                     )}
-
-                    <div className="flex gap-1 ml-auto">
-                        <button onClick={props.handleAdminClick} className="p-2 hover:bg-gray-100 rounded-lg text-gray-500 transition-colors"><Settings size={20} /></button>
-                        <button onClick={props.handleProfilePageClick} className="p-2 hover:bg-gray-100 rounded-lg text-gray-500 transition-colors"><User size={20} /></button>
-                        <button onClick={props.handleLogoutClick} className="p-2 hover:bg-red-50 rounded-lg text-red-500 transition-colors"><LogOut size={20} /></button>
-                    </div>
                 </div>
             </div>
 
-            <div className="w-full flex-1 overflow-x-auto p-4 md:p-6 flex justify-start md:justify-center">
+            {/* Schedule Matrix */}
+            <div className="max-w-[1800px] mx-auto w-full px-3 sm:px-5 lg:px-6 pb-6 flex-1 flex flex-col">
                 {isLoading ? (
-                    <div className="flex flex-col items-center justify-center py-40 mx-auto w-full">
-                        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600 mb-4"></div>
-                        <p className="text-slate-500 font-medium animate-pulse">Fetching schedule...</p>
+                    <div className="bg-surface-0 rounded-2xl border border-border-200 flex flex-col items-center justify-center py-32 w-full">
+                        <div className="animate-spin rounded-full h-9 w-9 border-2 border-border-200 border-t-brand-600 mb-3"></div>
+                        <p className="text-sm text-text-500 font-medium">Loading schedule...</p>
                     </div>
-                ) : (
-                    <div className="inline-flex bg-white rounded-xl shadow-xl border border-gray-200 h-fit min-w-max">
-                        <div className="w-20 md:w-24 bg-gray-50/50 border-r border-gray-200 flex-shrink-0 sticky left-0 z-10 shadow-[2px_0_5px_-2px_rgba(0,0,0,0.05)]">
-                            <div className="h-12 border-b border-gray-200 flex items-center justify-center text-[10px] font-bold text-gray-400 uppercase tracking-widest bg-gray-50">
-                                Time
-                            </div>
-                            {props.timePeriods.map((time, i) => (
-                                <div key={i} className="h-20 border-b border-gray-100 flex items-center justify-center text-[10px] md:text-[11px] font-bold text-gray-500 bg-gray-50/50">
-                                    {time}
-                                </div>
-                            ))}
+                ) : (props.viewType === 'day' && filteredRooms.length === 0) ? (
+                    <div className="bg-surface-0 rounded-2xl border border-border-200 flex flex-col items-center justify-center py-24 text-center px-6">
+                        <div className="w-12 h-12 rounded-xl bg-surface-100 text-text-500 flex items-center justify-center mb-3">
+                            <Search size={22} />
                         </div>
+                        <h3 className="text-base font-bold text-text-900">No rooms match your filters</h3>
+                        <p className="text-xs text-text-500 mt-1 max-w-sm">
+                            Try adjusting your search query, category, or minimum seat capacity.
+                        </p>
+                    </div>
+                ) : (() => {
+                    const activeColumns = props.viewType === 'day' ? filteredRooms : weekDays;
+                    const isDay = props.viewType === 'day';
 
-                        {(props.viewType === 'day' ? filteredRooms : weekDays).map((item, colIdx) => {
-                            const isDay = props.viewType === 'day';
-                            const currentRoomID = isDay ? item.RoomID : selectedRoomForWeek;
-                            const exactColumnDate = isDay ? props.viewDate : item;
-                            
-                            const columnKey = `${currentRoomID}-${exactColumnDate}`;
-
-                            return (
-                                <div key={colIdx} className="w-48 md:w-64 border-r border-gray-200 last:border-r-0 flex-shrink-0">
-                                    <div className="h-12 border-b border-gray-200 bg-white flex flex-col items-center justify-center px-2 md:px-4">
-                                        <span className="text-xs font-bold text-slate-800 uppercase tracking-tight truncate w-full text-center">
-                                            {isDay ? item.RoomName : new Date(item).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric' })}
-                                        </span>
-                                        {isDay && <span className="text-[9px] text-gray-400 font-bold uppercase tracking-tighter">{item.Capacity} Seats</span>}
+                    return (
+                        <div className="bg-surface-0 rounded-2xl border border-border-200 overflow-hidden w-full flex-1 flex flex-col">
+                            <div className="w-full overflow-auto max-h-[calc(100vh-16rem)] min-h-[340px]">
+                                <div
+                                    className="grid w-full"
+                                    style={{
+                                        gridTemplateColumns: `clamp(3.75rem, 7.5vw, 5.5rem) repeat(${activeColumns.length}, minmax(clamp(112px, 24vw, 155px), 1fr))`
+                                    }}
+                                >
+                                    {/* Sticky Top-Left Corner */}
+                                    <div className="sticky top-0 left-0 z-30 h-12 sm:h-14 border-b border-r border-border-200 flex items-center justify-center gap-1 text-[10px] sm:text-[11px] font-bold text-text-500 uppercase tracking-wider bg-surface-100">
+                                        <Clock size={12} className="hidden sm:inline shrink-0" />
+                                        <span>Time</span>
                                     </div>
 
-                                    {props.timePeriods.map((range, idx) => {
-                                        const formattedRange = range.substring(0, 5);
-                                        const currentBooking = bookingMap[`${String(currentRoomID)}-${exactColumnDate}-${String(formattedRange)}`];
-
-                                        const isSelected = dragState.isDragging && 
-                                            dragState.colKey === columnKey && 
-                                            idx >= Math.min(dragState.startIdx, dragState.currentIdx) && 
-                                            idx <= Math.max(dragState.startIdx, dragState.currentIdx);
-                                            
-                                        const userColorClass = currentBooking ? getUserColour(currentBooking.UserID) : '';
-
+                                    {/* Sticky Column Headers */}
+                                    {activeColumns.map((item, colIdx) => {
+                                        const isTodayCol = !isDay && item === todayStr;
                                         return (
-                                            <div 
-                                                key={idx} 
-                                                className={`h-20 border-b border-gray-50 p-1.5 md:p-2 flex items-center justify-center transition-colors ${
-                                                    isSelected ? 'bg-blue-100/70 border-blue-400/50' : 'hover:bg-gray-50 cursor-pointer'
+                                            <div
+                                                key={`header-${colIdx}`}
+                                                className={`sticky top-0 z-20 h-12 sm:h-14 border-b border-r border-border-200 last:border-r-0 flex flex-col items-center justify-center px-2 ${
+                                                    isTodayCol ? 'bg-brand-600 text-white' : 'bg-surface-100'
                                                 }`}
-                                                onMouseDown={(e) => {
-                                                    if (!currentBooking) {
-                                                        e.preventDefault(); 
-                                                        handleMouseDown(columnKey, item, idx);
-                                                    }
-                                                }}
-                                                onMouseEnter={() => {
-                                                    if (!currentBooking) handleMouseEnter(columnKey, idx);
-                                                }}
                                             >
-                                                {currentBooking ? (
-                                                    <div className={`w-full h-full rounded-lg p-2 shadow-sm flex flex-col justify-center overflow-hidden cursor-default ${userColorClass}`}>
-                                                        <div className="flex items-center gap-1.5 mb-0.5">
-                                                            <div className="w-1.5 h-1.5 rounded-full bg-current opacity-70 shrink-0" />
-                                                            <span className="text-[9px] md:text-[10px] font-bold uppercase truncate">{currentBooking.Title}</span>
-                                                        </div>
-                                                        <span className="text-[12px] md:text-[14px] opacity-80 font-medium truncate ml-3">
-                                                            {currentBooking.User?.Firstname} {currentBooking.User?.Surname}
-                                                        </span>
-                                                    </div>
-                                                ) : (
-                                                    <span className={`text-[9px] md:text-[10px] font-bold tracking-tight hover:scale-105 transition-transform ${
-                                                        isSelected ? 'text-blue-600' : 'text-emerald-500'
-                                                    }`}>
-                                                        {isSelected ? 'Release to Book' : '+ Available'}
+                                                <span className={`text-[11px] sm:text-xs font-bold tracking-tight truncate max-w-full ${
+                                                    isTodayCol ? 'text-white' : 'text-text-900'
+                                                }`}>
+                                                    {isDay
+                                                        ? item.RoomName
+                                                        : new Date(item + 'T12:00:00').toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' })}
+                                                </span>
+                                                {isDay && (
+                                                    <span className="inline-flex items-center gap-1 text-[9px] sm:text-[10px] text-text-500 font-semibold mt-0.5">
+                                                        <Users size={10} />
+                                                        {item.Capacity} seats
+                                                    </span>
+                                                )}
+                                                {isTodayCol && (
+                                                    <span className="text-[9px] font-bold uppercase tracking-wider text-brand-200 mt-0.5">
+                                                        Today
                                                     </span>
                                                 )}
                                             </div>
                                         );
                                     })}
+
+                                    {/* Time Rows */}
+                                    {props.timePeriods.map((range, rowIdx) => {
+                                        const formattedRange = range.substring(0, 5);
+                                        const isLastRow = rowIdx === props.timePeriods.length - 1;
+
+                                        return (
+                                            <React.Fragment key={`row-${rowIdx}`}>
+                                                {/* Sticky Left Time Cell */}
+                                                <div
+                                                    className={`sticky left-0 z-10 h-[clamp(3.5rem,7.2vh,5rem)] border-r border-border-200 ${
+                                                        isLastRow ? '' : 'border-b border-border-200'
+                                                    } flex items-center justify-center px-1 text-[10px] sm:text-[11px] font-semibold text-text-500 tabular-nums bg-surface-50`}
+                                                >
+                                                    <span className="truncate">{range}</span>
+                                                </div>
+
+                                                {/* Slot Cells for Each Column */}
+                                                {activeColumns.map((item, colIdx) => {
+                                                    const currentRoomID = isDay ? item.RoomID : selectedRoomForWeek;
+                                                    const exactColumnDate = isDay ? props.viewDate : item;
+                                                    const columnKey = `${currentRoomID}-${exactColumnDate}`;
+                                                    const currentBooking = bookingMap[`${String(currentRoomID)}-${exactColumnDate}-${String(formattedRange)}`];
+
+                                                    const isSelected = dragState.isDragging &&
+                                                        dragState.colKey === columnKey &&
+                                                        rowIdx >= Math.min(dragState.startIdx, dragState.currentIdx) &&
+                                                        rowIdx <= Math.max(dragState.startIdx, dragState.currentIdx);
+
+                                                    const userColorClass = currentBooking ? getUserColour(currentBooking.UserID) : '';
+
+                                                    return (
+                                                        <div
+                                                            key={`cell-${rowIdx}-${colIdx}`}
+                                                            className={`group h-[clamp(3.5rem,7.2vh,5rem)] border-r border-border-200 last:border-r-0 ${
+                                                                isLastRow ? '' : 'border-b border-border-200'
+                                                            } p-1 sm:p-1.5 flex items-center justify-center transition-colors min-w-0 ${
+                                                                isSelected
+                                                                    ? 'bg-brand-700 border-brand-700 text-white'
+                                                                    : currentBooking
+                                                                        ? 'bg-surface-0'
+                                                                        : 'bg-surface-0 hover:bg-brand-50 cursor-pointer'
+                                                            }`}
+                                                            onMouseDown={(e) => {
+                                                                if (!currentBooking) {
+                                                                    e.preventDefault();
+                                                                    handleMouseDown(columnKey, item, rowIdx);
+                                                                }
+                                                            }}
+                                                            onMouseEnter={() => {
+                                                                if (!currentBooking) handleMouseEnter(columnKey, rowIdx);
+                                                            }}
+                                                        >
+                                                            {currentBooking ? (
+                                                                <div className={`w-full h-full rounded-lg px-2 py-1 sm:px-2.5 sm:py-1.5 border flex flex-col justify-center overflow-hidden cursor-default ${userColorClass}`}>
+                                                                    <span className="text-[10px] sm:text-[11px] font-bold truncate leading-tight">
+                                                                        {currentBooking.Title}
+                                                                    </span>
+                                                                    <span className="text-[10px] sm:text-[11px] opacity-80 font-medium truncate mt-0.5">
+                                                                        {currentBooking.User?.Firstname} {currentBooking.User?.Surname}
+                                                                    </span>
+                                                                </div>
+                                                            ) : isSelected ? (
+                                                                <span className="text-[10px] sm:text-[11px] font-semibold text-white tracking-tight text-center">
+                                                                    Release to Book
+                                                                </span>
+                                                            ) : (
+                                                                <span className="inline-flex items-center gap-1 text-[10px] sm:text-[11px] font-medium text-brand-500 opacity-0 group-hover:opacity-100 transition-opacity">
+                                                                    <Plus size={12} />
+                                                                    Book
+                                                                </span>
+                                                            )}
+                                                        </div>
+                                                    );
+                                                })}
+                                            </React.Fragment>
+                                        );
+                                    })}
                                 </div>
-                            );
-                        })}
-                    </div>
-                )}
+                            </div>
+                        </div>
+                    );
+                })()}
             </div>
 
             <PopUp
@@ -447,14 +599,14 @@ function Menu(props) {
                 message={popupConfig.message}
                 roomID={popupConfig.roomID}
                 timeDuration={popupConfig.timeDuration}
-                bookingDate={popupConfig.bookingDate} 
+                bookingDate={popupConfig.bookingDate}
                 onClose={async (returnedError, isSuccess) => {
                     setPopupConfig(prev => ({ ...prev, isOpen: false }));
                     if (returnedError && typeof returnedError === 'string') {
                         handleErrorMessage(returnedError);
-                        await loadData(false);
+                        await loadData(false, true);
                     } else if (isSuccess) {
-                        await loadData(false);
+                        await loadData(false, true);
                     }
                 }}
             />
@@ -476,56 +628,62 @@ function PendingApprovalScreen({ userProfile, onRefresh, onLogout }) {
         setStatusToast('');
         await onRefresh();
         setIsRefreshing(false);
-        setStatusToast('Account is still pending approval by an administrator.');
+        setStatusToast('Your account is still pending approval by an administrator.');
         setTimeout(() => setStatusToast(''), 4500);
     };
 
     return (
-        <div className="min-h-screen bg-slate-50 flex items-center justify-center p-6 font-sans select-none">
-            <div className="w-full max-w-md bg-white rounded-3xl shadow-2xl p-8 border border-slate-100 text-center animate-in fade-in zoom-in duration-300">
-                <div className="inline-block px-3.5 py-1 bg-amber-100 text-amber-800 rounded-full text-xs font-black uppercase tracking-wider mb-4 mt-2">
-                    Account Pending Verification
+        <div className="min-h-screen bg-surface-50 flex items-center justify-center p-6 font-sans select-none">
+            <div className="w-full max-w-md bg-surface-0 rounded-2xl p-8 border border-border-200 text-center animate-slide-up">
+                <div className="w-12 h-12 rounded-xl bg-brand-600 text-white flex items-center justify-center mx-auto mb-5">
+                    <Building2 size={24} />
                 </div>
 
-                <h1 className="text-2xl font-black text-slate-900 tracking-tight mb-2">
-                    Welcome, {userProfile?.Firstname || 'User'}!
+                <div className="inline-flex items-center px-3 py-1 bg-warning-bg text-warning-text border border-warning-border rounded-full text-[11px] font-semibold uppercase tracking-wider mb-4">
+                    Pending Verification
+                </div>
+
+                <h1 className="text-2xl font-bold text-text-900 tracking-tight mb-2">
+                    Welcome, {userProfile?.Firstname || 'User'}
                 </h1>
 
-                <p className="text-slate-600 text-sm leading-relaxed mb-6">
-                    Your account registration was successful. To maintain workspace security, an administrator must verify your account before you can access the room booking system.
+                <p className="text-text-500 text-sm leading-relaxed mb-6">
+                    Your account has been created. An administrator must approve your access before you can view and book rooms.
                 </p>
 
                 {userProfile?.UserEmail && (
-                    <div className="bg-slate-50 border border-slate-200 rounded-2xl p-4 mb-6 flex items-center gap-3 text-left">
-                        <Mail size={18} className="text-slate-400 shrink-0" />
+                    <div className="bg-surface-50 border border-border-200 rounded-xl p-3.5 mb-6 flex items-center gap-3 text-left">
+                        <div className="w-9 h-9 rounded-lg bg-surface-0 border border-border-200 flex items-center justify-center text-text-500 shrink-0">
+                            <Mail size={16} />
+                        </div>
                         <div className="truncate">
-                            <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">Registered Email</p>
-                            <p className="text-xs font-bold text-slate-700 truncate">{userProfile.UserEmail}</p>
+                            <p className="text-[10px] font-semibold text-text-500 uppercase tracking-wider">Registered Email</p>
+                            <p className="text-xs font-semibold text-text-900 truncate">{userProfile.UserEmail}</p>
                         </div>
                     </div>
                 )}
 
                 {statusToast && (
-                    <div className="mb-4 p-3 bg-amber-50 border border-amber-200 rounded-xl text-amber-700 text-xs font-bold animate-in fade-in">
+                    <div className="mb-4 p-3 bg-warning-bg border border-warning-border rounded-xl text-warning-text text-xs font-semibold">
                         {statusToast}
                     </div>
                 )}
 
-                <div className="space-y-3">
+                <div className="space-y-2.5">
                     <button
                         onClick={handleCheckStatus}
                         disabled={isRefreshing}
-                        className="w-full py-3.5 px-4 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-2xl shadow-lg shadow-blue-200 transition-all flex items-center justify-center gap-2 active:scale-[0.98] disabled:opacity-50 cursor-pointer"
+                        className="w-full py-2.5 px-4 bg-brand-600 hover:bg-brand-700 text-white text-sm font-semibold rounded-lg transition-all flex items-center justify-center gap-2 disabled:opacity-50"
                     >
-                        <RefreshCw size={18} className={isRefreshing ? 'animate-spin' : ''} />
+                        <RefreshCw size={16} className={isRefreshing ? 'animate-spin' : ''} />
                         {isRefreshing ? 'Checking Status...' : 'Check Approval Status'}
                     </button>
 
                     <button
                         onClick={onLogout}
-                        className="w-full py-3.5 px-4 bg-slate-100 hover:bg-slate-200 text-slate-600 font-bold rounded-2xl transition-all flex items-center justify-center gap-2 active:scale-[0.98] cursor-pointer"
+                        className="w-full py-2.5 px-4 bg-surface-0 hover:bg-surface-100 text-text-700 border border-border-300 text-sm font-semibold rounded-lg transition-all flex items-center justify-center gap-2"
                     >
-                        <LogOut size={18} />
+                        <LogOut size={16} />
                         Sign Out
                     </button>
                 </div>
@@ -537,22 +695,22 @@ function PendingApprovalScreen({ userProfile, onRefresh, onLogout }) {
 function MainScreen() {
     const [isLoading, setIsLoading] = useState(true);
     const [isAccessDenied, setIsAccessDenied] = useState(false);
-    
+
     const [roomFilter, setRoomFilter] = useState('');
     const [categoryFilter, setCategoryFilter] = useState('All');
     const [capacityFilter, setCapacityFilter] = useState('');
-    
+
     const [viewDate, setViewDate] = useState(new Date().toISOString().split('T')[0]);
     const [viewType, setViewType] = useState('day');
-    const [activePage, setActivePage] = useState('menu'); 
+    const [activePage, setActivePage] = useState('menu');
     const [timePeriods, setTimePeriods] = useState([]);
     const [userProfile, setUserProfile] = useState(null);
     const [userRole, setUserRole] = useState('');
     const [userConfirmed, setUserConfirmed] = useState(false);
     const [showError, setShowError] = useState(false);
     const [errorMessage, setErrorMessage] = useState('');
-    
-    const navigate = useNavigate(); 
+
+    const navigate = useNavigate();
 
     const checkApprovalStatus = async () => {
         try {
@@ -564,39 +722,42 @@ function MainScreen() {
                 setUserConfirmed(Boolean(profile.Confirmed));
             }
         } catch (e) {
-            console.error("Status refresh error:", e);
+            console.error("Status refresh error: ", e);
         }
     };
 
     useEffect(() => {
         async function loadInitialData() {
             try {
-                const { data: { user }, error: authError } = await supabase.auth.getUser();
-                
-                if (authError || !user) {
+                const { data: { session }, error: authError } = await supabase.auth.getSession();
+
+                if (authError || !session?.user) {
                     navigate('/login');
                     return;
                 }
 
-                const { data, error: profileError } = await supabase.rpc('get_my_profile');
+                const [profileRes, times] = await Promise.all([
+                    supabase.rpc('get_my_profile'),
+                    timeCalcs.getTimeHeaders()
+                ]);
+
+                const { data, error: profileError } = profileRes;
                 const profile = data && data.length > 0 ? data[0] : null;
 
                 if (profileError || !profile || !profile.Firstname) {
                     setErrorMessage("You do not have access. Your account isn't set up correctly. Please use your official invite link.");
                     setShowError(true);
-                    setIsAccessDenied(true); 
-                    setIsLoading(false); 
-                    return; 
+                    setIsAccessDenied(true);
+                    setIsLoading(false);
+                    return;
                 }
 
                 setUserProfile(profile);
                 setUserRole(profile.Role ? profile.Role.toUpperCase() : 'STANDARD');
                 setUserConfirmed(Boolean(profile.Confirmed));
-
-                const times = await timeCalcs.getTimeHeaders();
                 setTimePeriods(times);
             } catch (error) {
-                console.error("Initialization error:", error);
+                console.error("Initialization error: ", error);
                 navigate('/login');
             } finally {
                 if (!isAccessDenied) {
@@ -604,13 +765,14 @@ function MainScreen() {
                 }
             }
         }
-        
+
         loadInitialData();
     }, [navigate, isAccessDenied]);
 
     const handleLogout = async () => {
+        fetchData.clearAllCaches();
         await supabase.auth.signOut();
-        navigate('/login'); 
+        navigate('/login');
     };
 
     const handleNavigation = (target) => {
@@ -631,24 +793,22 @@ function MainScreen() {
 
     if (isLoading) {
         return (
-            <div className="min-h-screen bg-slate-50 flex flex-col items-center justify-center">
-                <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600 mb-4"></div>
-                <p className="text-slate-500 font-bold tracking-widest uppercase text-xs animate-pulse">
-                    Verifying Profile Details...
-                </p>
+            <div className="min-h-screen bg-surface-50 flex flex-col items-center justify-center">
+                <div className="animate-spin rounded-full h-9 w-9 border-2 border-border-200 border-t-brand-600 mb-3"></div>
+                <p className="text-text-500 font-medium text-sm">Loading workspace...</p>
             </div>
         );
     }
 
     if (isAccessDenied) {
         return (
-            <div className="min-h-screen bg-slate-50 flex flex-col items-center justify-center">
+            <div className="min-h-screen bg-surface-50 flex flex-col items-center justify-center">
                 <ErrorPopUp
                     message={errorMessage}
                     isOpen={showError}
                     onClose={() => {
                         setShowError(false);
-                        handleLogout(); 
+                        handleLogout();
                     }}
                 />
             </div>
@@ -665,39 +825,40 @@ function MainScreen() {
         );
     }
 
-    if (activePage === 'admin' && userRole === 'ADMIN' && userConfirmed) {
-        return <AdminPage onGoBack={() => setActivePage('menu')} />;
-    }
-
-    if (activePage === 'profile' && userConfirmed) {
-        return <ProfilePage onGoBack={() => setActivePage('menu')} />;
-    }
-
     return (
-        <>
-            <Menu
-                roomFilter={roomFilter}
-                setRoomFilter={setRoomFilter}
-                categoryFilter={categoryFilter}
-                setCategoryFilter={setCategoryFilter}
-                capacityFilter={capacityFilter}
-                setCapacityFilter={setCapacityFilter}
-                viewDate={viewDate}
-                setViewDate={setViewDate}
-                viewType={viewType}
-                setViewType={setViewType}
-                handleAdminClick={() => handleNavigation('admin')}
-                handleLogoutClick={handleLogout}
-                handleProfilePageClick={() => handleNavigation('profile')}
-                timePeriods={timePeriods}
-            />
-            
+        <AppShell
+            activePage={activePage}
+            userProfile={userProfile}
+            userRole={userRole}
+            onNavigate={handleNavigation}
+            onLogout={handleLogout}
+        >
+            {activePage === 'admin' && userRole === 'ADMIN' ? (
+                <AdminPage onGoBack={() => setActivePage('menu')} />
+            ) : activePage === 'profile' ? (
+                <ProfilePage userProfile={userProfile} onGoBack={() => setActivePage('menu')} />
+            ) : (
+                <Menu
+                    roomFilter={roomFilter}
+                    setRoomFilter={setRoomFilter}
+                    categoryFilter={categoryFilter}
+                    setCategoryFilter={setCategoryFilter}
+                    capacityFilter={capacityFilter}
+                    setCapacityFilter={setCapacityFilter}
+                    viewDate={viewDate}
+                    setViewDate={setViewDate}
+                    viewType={viewType}
+                    setViewType={setViewType}
+                    timePeriods={timePeriods}
+                />
+            )}
+
             <ErrorPopUp
                 message={errorMessage}
                 isOpen={showError}
                 onClose={() => setShowError(false)}
             />
-        </>
+        </AppShell>
     );
 }
 

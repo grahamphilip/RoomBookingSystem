@@ -15,7 +15,7 @@ import AddRoom from './PopUps/AddRoom';
 import ManageCategories from './PopUps/ManageCategories';
 import {supabase} from './supabaseClient'
 
-function ManageRooms({ onGoBack }) {
+function ManageRooms({ onGoBack, embedded = false }) {
     const [isLoading, setIsLoading] = useState(true);
     const [searchTerm, setSearchTerm] = useState("");
     const [popUpOpen, setPopUpState] = useState(false);
@@ -38,7 +38,7 @@ function ManageRooms({ onGoBack }) {
                 setRooms(roomsData);
             }
         } catch (error) {
-            console.error("Error fetching rooms:", error);
+            console.error("Error fetching rooms: ", error);
         }
     };
 
@@ -50,7 +50,7 @@ function ManageRooms({ onGoBack }) {
                 setCategories(categoriesData);
             }
         } catch (error) {
-            console.error("Error fetching categories:", error);
+            console.error("Error fetching categories: ", error);
         }
     };
 
@@ -72,7 +72,7 @@ function ManageRooms({ onGoBack }) {
                     setCategories(categoriesData || []);
                 }
             } catch (error) {
-                console.error("Error fetching data:", error);
+                console.error("Error fetching data: ", error);
             } finally {
                 if (isMounted) {
                     setIsLoading(false);
@@ -86,7 +86,7 @@ function ManageRooms({ onGoBack }) {
                     await supabase.realtime.setAuth(session.access_token);
                 }
             } catch (authErr) {
-                console.warn("Realtime setAuth warning:", authErr);
+                console.warn("Realtime setAuth warning: ", authErr);
             }
 
             if (!isMounted) return;
@@ -95,9 +95,8 @@ function ManageRooms({ onGoBack }) {
             const channelId = 'system-rooms-channel';
             roomChannel = supabase.channel(channelId);
             const handleRoomChange = (payload) => {
-                console.log('Realtime change received for Room:', payload);
-                
                 if (!isMounted) return;
+                fetchData.invalidateRoomCaches();
 
                 if (payload.eventType === 'INSERT') {
                     setRooms(prevRooms => [...prevRooms, payload.new]);
@@ -118,9 +117,10 @@ function ManageRooms({ onGoBack }) {
                 }
             };
 
-            const handleCategoryChange = (payload) => {
-                console.log('Realtime change received for Category:', payload);
+            const handleCategoryChange = () => {
                 if (isMounted) {
+                    fetchData.invalidateCategoryCaches();
+                    fetchData.invalidateRoomCaches();
                     refreshRooms();
                     refreshCategories();
                 }
@@ -128,26 +128,19 @@ function ManageRooms({ onGoBack }) {
 
             roomChannel
                 .on(
-                    'postgres_changes',
+                   'postgres_changes',
                     { event: '*', schema: 'public', table: 'Room' },
                     handleRoomChange
                 )
                 .on(
-                    'postgres_changes',
-                    { event: '*', schema: 'public', table: 'Room' },
-                    handleRoomChange
-                )
-                // CHANGED: Listens to the correct 'categories' table
-                .on(
-                    'postgres_changes',
+                   'postgres_changes',
                     { event: '*', schema: 'public', table: 'categories' },
                     handleCategoryChange
                 )
                 .subscribe((status, err) => {
                     if (err) {
-                        console.error('Realtime Room subscription error:', err);
+                        console.error('Realtime Room subscription error: ', err);
                     }
-                    console.log('Realtime Room subscription status:', status);
                 });
         }
 
@@ -171,31 +164,33 @@ function ManageRooms({ onGoBack }) {
     });
 
     return (
-        <div className="min-h-screen bg-slate-50 p-4 md:p-8 w-full max-w-[100vw] overflow-x-hidden">
-            <div className="max-w-6xl mx-auto w-full">
+        <div className={embedded ? "w-full space-y-5" : "min-h-screen bg-surface-50 p-4 md:p-8 w-full max-w-[100vw] overflow-x-hidden"}>
+            <div className={embedded ? "w-full space-y-5" : "max-w-7xl mx-auto w-full space-y-5"}>
                 
-                <div className="flex items-center justify-between mb-6">
-                    <button 
-                        onClick={onGoBack}
-                        className="group flex items-center gap-2 text-slate-500 hover:text-blue-600 font-bold transition-colors"
-                    >
-                        <div className="p-2 bg-white rounded-lg shadow-sm group-hover:bg-blue-50">
-                            <ArrowLeft size={18} />
-                        </div>
-                        Back to Admin
-                    </button>
-                </div>
+                {!embedded && onGoBack && (
+                    <div className="flex items-center justify-between">
+                        <button 
+                            onClick={onGoBack}
+                            className="group flex items-center gap-2 text-text-500 hover:text-brand-600 text-sm font-semibold transition-colors"
+                        >
+                            <div className="p-1.5 bg-surface-0 border border-border-200 rounded-lg group-hover:bg-brand-50 group-hover:border-brand-200 transition-colors">
+                                <ArrowLeft size={16} />
+                            </div>
+                            Back to Admin
+                        </button>
+                    </div>
+                )}
 
                 {/* Toolbar */}
-                <div className="bg-white p-4 rounded-2xl shadow-md border border-slate-200 mb-6 flex flex-col md:flex-row gap-4 items-center justify-between w-full">
+                <div className="bg-brand-50/80 p-3.5 rounded-2xl border border-brand-200 flex flex-col md:flex-row gap-3 items-center justify-between w-full">
                     <div className="relative w-full md:w-96">
-                        <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" size={20} />
+                        <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-brand-500" size={16} />
                         <input 
                             type="text"
-                            placeholder="Search rooms..."
+                            placeholder="Search rooms by name or features..."
                             value={searchTerm}
                             maxLength={100}
-                            className="w-full pl-11 pr-4 py-3 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-blue-500 focus:bg-white outline-none transition-all font-medium"
+                            className="w-full pl-9 pr-4 py-2 bg-surface-0 border border-brand-200 hover:border-brand-500 rounded-lg text-sm text-text-900 placeholder:text-text-500 focus:border-brand-500 outline-none transition-all font-medium"
                             onChange={(e) => {
                                 const val = validateSearchTerm(e.target.value, 100);
                                 if (val.isValid) {
@@ -206,107 +201,106 @@ function ManageRooms({ onGoBack }) {
                         />
                     </div>
 
-                    <div className="flex w-full md:w-auto gap-3">
+                    <div className="flex w-full md:w-auto gap-2.5">
                         <button 
                             onClick={() => setManageCategoriesOpen(true)}
                             disabled={isLoading}
-                            className="flex-1 md:flex-none flex items-center justify-center gap-2 px-5 py-3 bg-white text-slate-700 border border-slate-200 rounded-xl font-bold hover:bg-slate-50 disabled:opacity-50 disabled:cursor-not-allowed active:scale-95 transition-all shadow-sm"
+                            className="flex-1 md:flex-none flex items-center justify-center gap-2 px-4 py-2 bg-surface-0 text-text-700 border border-border-300 rounded-lg text-xs font-semibold hover:bg-surface-100 disabled:opacity-50 disabled:cursor-not-allowed transition-all"
                         >
-                            <Tag size={20} />
-                            Manage Categories
+                            <Tag size={15} />
+                            Categories
                         </button>
                         
                         <button 
                             onClick={() => setAddRoom(true)}
                             disabled={isLoading}
-                            className="flex-1 md:flex-none flex items-center justify-center gap-2 px-6 py-3 bg-blue-600 text-white rounded-xl font-black hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed active:scale-95 transition-all shadow-lg shadow-blue-200"
+                            className="flex-1 md:flex-none flex items-center justify-center gap-1.5 px-4 py-2 bg-brand-600 text-white rounded-lg text-xs font-semibold hover:bg-brand-700 disabled:opacity-50 disabled:cursor-not-allowed transition-all"
                         >
-                            <Plus size={22} strokeWidth={3} />
-                            Add New Room
+                            <Plus size={16} />
+                            Add Room
                         </button>
                     </div>
                 </div>
 
                 {/* Rooms Table */}
-                <div className="bg-white rounded-3xl shadow-xl border border-slate-200 overflow-hidden w-full min-h-[400px]">
+                <div className="bg-surface-0 rounded-2xl border border-brand-200 overflow-hidden w-full">
                     <div className="w-full max-w-full overflow-x-auto">
-                        <table className="w-full text-left border-collapse min-w-[800px]">
+                        <table className="w-full text-left border-collapse min-w-[720px]">
                             <thead>
-                                <tr className="bg-slate-50 border-b border-slate-200">
-                                    <th className="px-6 py-5 text-slate-400 text-xs uppercase font-black tracking-tighter">Room Name</th>
-                                    <th className="px-6 py-5 text-slate-400 text-xs uppercase font-black tracking-tighter">Categories</th>
-                                    <th className="px-6 py-5 text-slate-400 text-xs uppercase font-black tracking-tighter">Capacity</th>
-                                    <th className="px-6 py-5 text-slate-400 text-xs uppercase font-black tracking-tighter">Features</th>
-                                    <th className="px-6 py-5 text-slate-400 text-xs uppercase font-black tracking-tighter text-right">Edit</th>
+                                <tr className="bg-brand-50 border-b border-brand-200">
+                                    <th className="px-5 py-3.5 text-brand-700 text-[11px] uppercase font-bold tracking-wider">Room Name</th>
+                                    <th className="px-5 py-3.5 text-brand-700 text-[11px] uppercase font-bold tracking-wider">Categories</th>
+                                    <th className="px-5 py-3.5 text-brand-700 text-[11px] uppercase font-bold tracking-wider">Capacity</th>
+                                    <th className="px-5 py-3.5 text-brand-700 text-[11px] uppercase font-bold tracking-wider">Features</th>
+                                    <th className="px-5 py-3.5 text-brand-700 text-[11px] uppercase font-bold tracking-wider text-right">Action</th>
                                 </tr>
                             </thead>
-                            <tbody className="divide-y divide-slate-100">
+                            <tbody className="divide-y divide-border-200">
                                 {isLoading ? (
-                                    // Professional Skeleton Loading State
                                     [...Array(5)].map((_, index) => (
                                         <tr key={index} className="animate-pulse">
-                                            <td className="px-6 py-6"><div className="h-5 bg-slate-200 rounded-md w-3/4"></div></td>
-                                            <td className="px-6 py-6">
+                                            <td className="px-5 py-4"><div className="h-4 bg-surface-100 rounded-md w-3/4"></div></td>
+                                            <td className="px-5 py-4">
                                                 <div className="flex gap-2">
-                                                    <div className="h-6 bg-slate-200 rounded-md w-16"></div>
-                                                    <div className="h-6 bg-slate-200 rounded-md w-20"></div>
+                                                    <div className="h-5 bg-surface-100 rounded-md w-16"></div>
+                                                    <div className="h-5 bg-surface-100 rounded-md w-20"></div>
                                                 </div>
                                             </td>
-                                            <td className="px-6 py-6"><div className="h-5 bg-slate-200 rounded-md w-12"></div></td>
-                                            <td className="px-6 py-6"><div className="h-5 bg-slate-200 rounded-full w-24"></div></td>
-                                            <td className="px-6 py-6 flex justify-end"><div className="h-8 bg-slate-200 rounded-lg w-20"></div></td>
+                                            <td className="px-5 py-4"><div className="h-4 bg-surface-100 rounded-md w-12"></div></td>
+                                            <td className="px-5 py-4"><div className="h-4 bg-surface-100 rounded-full w-24"></div></td>
+                                            <td className="px-5 py-4 flex justify-end"><div className="h-7 bg-surface-100 rounded-lg w-16"></div></td>
                                         </tr>
                                     ))
                                 ) : filteredRooms.length > 0 ? (
-                                    // Actual Data Render
                                     filteredRooms.map((room) => {
                                         const roomCategories = categories.filter(c => room.category_ids?.includes(c.id));
                                         
                                         return (
-                                            <tr key={room.RoomID || room.id} className="hover:bg-slate-50/50 transition-colors animate-in fade-in duration-300">
-                                                <td className="px-6 py-6">
-                                                    <span className="block font-black text-slate-900 text-base md:text-lg uppercase tracking-tight">{room.RoomName}</span>
+                                            <tr key={room.RoomID || room.id} className="hover:bg-surface-50 transition-colors">
+                                                <td className="px-5 py-4">
+                                                    <span className="block font-semibold text-text-900 text-sm">{room.RoomName}</span>
+                                                    {room.Location && (
+                                                        <span className="block text-xs text-text-500 mt-0.5">{room.Location}</span>
+                                                    )}
                                                 </td>
-                                                <td className="px-6 py-6">
+                                                <td className="px-5 py-4">
                                                     {roomCategories.length > 0 ? (
                                                         <div className="flex flex-wrap gap-1.5">
                                                             {roomCategories.map(cat => (
-                                                                <span key={cat.id} className="bg-blue-50 text-blue-600 border border-blue-100 px-2.5 py-1 rounded-md text-xs font-bold">
+                                                                <span key={cat.id} className="bg-brand-50 text-brand-600 border border-brand-200 px-2 py-0.5 rounded-md text-xs font-medium">
                                                                     {cat.name}
                                                                 </span>
                                                             ))}
                                                         </div>
                                                     ) : (
-                                                        <span className="text-slate-400 text-sm italic">Uncategorized</span>
+                                                        <span className="text-text-500 text-xs italic">Uncategorized</span>
                                                     )}
                                                 </td>
-                                                <td className="px-6 py-6">
-                                                    <div className="flex items-center gap-2 text-slate-700">
-                                                        <div className="p-2 bg-slate-100 rounded-lg">
-                                                            <Users size={16} />
-                                                        </div>
-                                                        <span className="font-bold text-base">{room.Capacity}</span>
+                                                <td className="px-5 py-4">
+                                                    <div className="inline-flex items-center gap-1.5 text-text-700 text-sm font-medium">
+                                                        <Users size={14} className="text-text-500" />
+                                                        <span>{room.Capacity}</span>
                                                     </div>
                                                 </td>
-                                                <td className="px-6 py-6">
-                                                    <div className="flex flex-wrap gap-1.5">
-                                                        {room.Features && (
-                                                            <span className="border border-slate-200 text-slate-500 px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-wider bg-white">
-                                                                {room.Features}
-                                                            </span>
-                                                        )}
-                                                    </div>
+                                                <td className="px-5 py-4">
+                                                    {room.Features ? (
+                                                        <span className="border border-border-200 text-text-700 px-2.5 py-1 rounded-md text-xs font-medium bg-surface-50 inline-block">
+                                                            {room.Features}
+                                                        </span>
+                                                    ) : (
+                                                        <span className="text-text-500 text-xs">—</span>
+                                                    )}
                                                 </td>
-                                                <td className="px-6 py-6">
-                                                    <div className="flex justify-end gap-3">
+                                                <td className="px-5 py-4">
+                                                    <div className="flex justify-end">
                                                         <button 
-                                                            className="flex items-center gap-1 px-3 py-2 bg-slate-100 text-slate-600 rounded-lg font-bold text-xs hover:bg-blue-600 hover:text-white transition-all shadow-sm"
+                                                            className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-surface-0 border border-border-200 text-text-700 rounded-lg font-semibold text-xs hover:bg-brand-600 hover:text-white hover:border-brand-600 transition-all"
                                                             onClick={() => {
                                                                 setSelectedRoom(room);
                                                                 setPopUpState(true);
                                                             }}
                                                         >
-                                                            <Edit2 size={14} />
+                                                            <Edit2 size={13} />
                                                             Edit
                                                         </button>
                                                     </div>
@@ -315,14 +309,13 @@ function ManageRooms({ onGoBack }) {
                                         );
                                     })
                                 ) : (
-                                    // Empty State (No rooms found)
                                     <tr>
-                                        <td colSpan="5" className="px-6 py-16 text-center text-slate-500 font-medium animate-in fade-in duration-300">
-                                            <div className="flex flex-col items-center justify-center gap-3">
-                                                <div className="p-4 bg-slate-100 rounded-full">
-                                                    <Search size={24} className="text-slate-400" />
+                                        <td colSpan="5" className="px-6 py-16 text-center text-text-500 text-sm">
+                                            <div className="flex flex-col items-center justify-center gap-2.5">
+                                                <div className="p-3 bg-surface-100 rounded-xl">
+                                                    <Search size={20} className="text-text-500" />
                                                 </div>
-                                                <p>No rooms found matching your search.</p>
+                                                <p className="font-medium text-text-700">No rooms found matching your search.</p>
                                             </div>
                                         </td>
                                     </tr>

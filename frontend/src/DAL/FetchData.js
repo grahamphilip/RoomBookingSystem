@@ -1,5 +1,5 @@
 import { supabase } from '../supabaseClient';
-import { cacheGet, cacheSet, cacheDelete } from '../lib/cache.js'; 
+import { cacheGet, cacheSet, cacheDelete, cacheDeletePrefix, cacheFetch, cacheClear } from '../lib/cache.js'; 
 import {
     validateBookingTitle,
     validateBookingDescription,
@@ -21,18 +21,35 @@ import {
 
 export default class FetchDAL {
 
-    static async getCategories() {
-        console.log("--- Executing Category fetch ---");
+    static async getCategories(forceRefresh = false) {
         try {
-            const { data, error } = await supabase.rpc('get_categories');
-            
-            if (error) throw error;
-            return data || [];
-            
+            const orgID = await this.loggedInOrgID();
+            const cacheKey = orgID ? `categories:org:${orgID}` : null;
+            return await cacheFetch(cacheKey, async () => {
+                const { data, error } = await supabase.rpc('get_categories');
+                if (error) throw error;
+                return data || [];
+            }, 300, forceRefresh);
         } catch (error) {
             console.error('Error fetching categories:', error.message);
             return [];
         }
+    }
+
+    static invalidateCategoryCaches() {
+        cacheDeletePrefix('categories:');
+    }
+
+    static invalidateUserCaches() {
+        cacheDeletePrefix('users:');
+    }
+
+    static invalidateRoomCaches() {
+        cacheDeletePrefix('rooms:');
+    }
+
+    static clearAllCaches() {
+        cacheClear();
     }
 
     static async addCategory(categoryName) {
@@ -41,13 +58,13 @@ export default class FetchDAL {
             console.error('Validation Error (addCategory):', catVal.error);
             return { success: false, error: catVal.error };
         }
-        console.log('Adding new category via RPC:', categoryName);
         try {
             const { data: newId, error } = await supabase.rpc('add_category', { 
                 p_name: categoryName.trim() 
             });
             
             if (error) throw error;
+            this.invalidateCategoryCaches();
             return { success: true, id: newId };
             
         } catch (error) {
@@ -67,7 +84,6 @@ export default class FetchDAL {
             console.error('Validation Error (editCategory):', catVal.error);
             return { success: false, error: catVal.error };
         }
-        console.log('Updating category via RPC:', categoryId);
         try {
             const { data: success, error } = await supabase.rpc('edit_category', { 
                 p_id: idVal.value, 
@@ -76,6 +92,7 @@ export default class FetchDAL {
             
             if (error) throw error;
             if (!success) console.warn('Category update failed: Category not found.');
+            if (success) this.invalidateCategoryCaches();
             
             return { success };
             
@@ -91,7 +108,6 @@ export default class FetchDAL {
             console.error('Validation Error (deleteCategory):', idVal.error);
             return { success: false, error: idVal.error };
         }
-        console.log('Deleting category via RPC:', categoryId);
         try {
             const { data: success, error } = await supabase.rpc('delete_category', { 
                 p_id: idVal.value 
@@ -99,6 +115,10 @@ export default class FetchDAL {
             
             if (error) throw error;
             if (!success) console.warn('Category delete failed: Category not found.');
+            if (success) {
+                this.invalidateCategoryCaches();
+                this.invalidateRoomCaches();
+            }
             
             return { success };
             
@@ -108,64 +128,50 @@ export default class FetchDAL {
         }
     }
 
-    static async invalidateBookingCaches(userID, roomID = null) {
-        const keysToDelete = [
-            `bookings:user:${userID}`,
-            'bookings:all' 
-        ];
-        
-        if (roomID) {
-            keysToDelete.push(`bookings:room:${roomID}`);
-        }
-
-        console.log('Invalidating booking caches:', keysToDelete);
-        
-        await Promise.all(keysToDelete.map(key => cacheDelete(key)));
+    static async invalidateBookingCaches() {
+        cacheDeletePrefix('bookings:');
     }
     
-    static async getAllUsers() {
+    static async getAllUsers(forceRefresh = false) {
         try {
-            const { data, error } = await supabase.rpc('get_users_in_my_org');
-
-            if (error) throw error;
-            
-            console.log('My Organization Users:', data);
-            return data;
-            
+            const orgID = await this.loggedInOrgID();
+            const cacheKey = orgID ? `users:org:${orgID}` : null;
+            return await cacheFetch(cacheKey, async () => {
+                const { data, error } = await supabase.rpc('get_users_in_my_org');
+                if (error) throw error;
+                return data || [];
+            }, 60, forceRefresh);
         } catch (error) {
             console.error('Error fetching users:', error.message);
             return null;
         }
     }
 
-    static async getUserData() 
-    {
-        const { data, error } = await supabase.auth.getUser();
-        if (error) {
-            console.log(error.message)
-            return null
+    static async getUserData() {
+        const { data: { session }, error } = await supabase.auth.getSession();
+        if (error || !session?.user) {
+            return null;
         }
-        else {
-            console.log('Current user', data.user)
-            return data.user
-        }
+        return session.user;
     }
+
     static isWeekend(date) {
         if (date.getDay() === 6 || date.getDay() === 0) {
-            return true
+            return true;
         }
     }
-    static async getCurrentUser() {
-        try {
-            const { data, error } = await supabase
-                .rpc('get_my_profile')
-                .single(); 
 
-            if (error) throw error;
-            
-            console.log('SUCCESS: MY PROFILE', data);
-            return data;
-            
+    static async getCurrentUser(forceRefresh = false) {
+        try {
+            const user = await this.getUserData();
+            const cacheKey = user?.id ? `profile:user:${user.id}` : null;
+            return await cacheFetch(cacheKey, async () => {
+                const { data, error } = await supabase
+                    .rpc('get_my_profile')
+                    .single();
+                if (error) throw error;
+                return data;
+            }, 120, forceRefresh);
         } catch (error) {
             console.error('Error fetching current user:', error.message);
             return null;
@@ -175,12 +181,8 @@ export default class FetchDAL {
     static async loggedInOrgID() {
         try {
             const { data: { session }, error } = await supabase.auth.getSession();
-            
             if (error || !session) throw error || new Error("No active session");
-            let result = session.user.app_metadata.organisation_id;
-            console.log('RESULT (from JWT):', result);
-            return result;
-            
+            return session.user.app_metadata.organisation_id;
         } catch (error) {
             console.error('Error reading JWT for Org ID:', error.message);
             return null;
@@ -199,10 +201,10 @@ export default class FetchDAL {
             });
             
             if (response.error) {
-                // Supabase puts custom edge function errors here. Let's extract your exact message.
                 const errBody = await response.error.context?.json?.().catch(() => null);
                 throw new Error(errBody?.error || response.error.message || "Failed to assign admin role.");
             }
+            this.invalidateUserCaches();
             return { success: true };
             
         } catch (error) {
@@ -226,6 +228,7 @@ export default class FetchDAL {
                 const errBody = await response.error.context?.json?.().catch(() => null);
                 throw new Error(errBody?.error || response.error.message || "Failed to remove admin role.");
             }
+            this.invalidateUserCaches();
             return { success: true };
             
         } catch (error) {
@@ -240,12 +243,12 @@ export default class FetchDAL {
             console.error('Validation Error (approveUser):', userVal.error);
             throw new Error(userVal.error);
         }
-        console.log('Approving user via RPC');
         try {
             const { error } = await supabase.rpc('approve_user', {
                 target_user_id: userID
             });
             if (error) throw error;
+            this.invalidateUserCaches();
             return { success: true };
         }
         catch (error) {
@@ -260,7 +263,6 @@ export default class FetchDAL {
             console.error('Validation Error (deleteUser):', userVal.error);
             throw new Error(userVal.error);
         }
-        console.log('Deleting user via Edge Function:', userID);
         const { data, error } = await supabase.functions.invoke('delete-user', {
             body: { userId: userID }
         });
@@ -268,6 +270,7 @@ export default class FetchDAL {
             const errBody = await error.context?.json?.().catch(() => null);
             throw new Error(errBody?.error || error.message || "Failed to delete user.");
         }
+        this.invalidateUserCaches();
         return data;
     }
 
@@ -594,7 +597,7 @@ export default class FetchDAL {
             return { success: false, error: error.message };
         }
     }
-    static async fetchUserBookings(userId) {
+    static async fetchUserBookings(userId, forceRefresh = false) {
         const userVal = validateUuid(userId, 'User ID');
         if (!userVal.isValid) {
             console.error('Validation Error (fetchUserBookings):', userVal.error);
@@ -602,23 +605,18 @@ export default class FetchDAL {
         }
 
         const cacheKey = `bookings:user:${userId}`;
-        const cachedBookings = await cacheGet(cacheKey);
-        if (cachedBookings) return cachedBookings;
+        return cacheFetch(cacheKey, async () => {
+            const { data, error } = await supabase.rpc('get_my_bookings');
+            if (error) throw error;
 
-        const { data, error } = await supabase.rpc('get_my_bookings');
-        if (error) throw error;
-        
-        // Map the flat SQL response back into the nested shape the UI expects
-        const formattedData = (data || []).map(b => ({
-            ...b,
-            Room: { RoomName: b.RoomName, Capacity: b.Capacity }
-        }));
-
-        await cacheSet(cacheKey, formattedData, 300); 
-        return formattedData;
+            return (data || []).map(b => ({
+                ...b,
+                Room: { RoomName: b.RoomName, Capacity: b.Capacity }
+            }));
+        }, 60, forceRefresh);
     }
 
-    static async fetchBookings(bookingDate) {
+    static async fetchBookings(bookingDate, forceRefresh = false) {
         const dateVal = validateDate(bookingDate, 'Booking date');
         if (!dateVal.isValid) {
             console.error('Validation Error (fetchBookings):', dateVal.error);
@@ -626,51 +624,53 @@ export default class FetchDAL {
         }
 
         try {
-            const { data, error } = await supabase.rpc('get_org_bookings_by_date', {
-                p_date: bookingDate
-            });
-            if (error) throw error;
+            const orgID = await this.loggedInOrgID();
+            const cacheKey = orgID ? `bookings:date:${orgID}:${bookingDate}` : null;
+            return await cacheFetch(cacheKey, async () => {
+                const { data, error } = await supabase.rpc('get_org_bookings_by_date', {
+                    p_date: bookingDate
+                });
+                if (error) throw error;
 
-            const formattedData = (data || []).map(b => ({
-                ...b,
-                User: { Firstname: b.Firstname, Surname: b.Surname, UserEmail: b.UserEmail }
-            }));
-
-            console.log('Secure Date Bookings:', formattedData);
-            return formattedData;
-
+                return (data || []).map(b => ({
+                    ...b,
+                    User: { Firstname: b.Firstname, Surname: b.Surname, UserEmail: b.UserEmail }
+                }));
+            }, 45, forceRefresh);
         } catch (error) {
             console.error('Fetch Date Bookings Error:', error.message);
             return [];
         }
     }
 
-    static async getAllBookings() {
+    static async getAllBookings(forceRefresh = false) {
         try {
-            const { data, error } = await supabase.rpc('get_organisation_bookings_report');
+            const orgID = await this.loggedInOrgID();
+            const cacheKey = orgID ? `bookings:report:${orgID}` : null;
+            return await cacheFetch(cacheKey, async () => {
+                const { data, error } = await supabase.rpc('get_organisation_bookings_report');
+                if (error) {
+                    console.error("Supabase RPC error fetching organization reports:", error.message);
+                    return [];
+                }
 
-            if (error) {
-                console.error("Supabase RPC error fetching organization reports:", error.message);
-                return [];
-            }
-
-            return data.map(b => ({
-                BookingID: b.BookingID,
-                Title: b.Title,
-                BookingDate: b.BookingDate,
-                BookingStartTime: b.BookingStartTime,
-                BookingEndTime: b.BookingEndTime,
-                Room: { RoomName: b.RoomName },
-                User: { Firstname: b.Firstname, Surname: b.Surname }
-            }));
-            
+                return (data || []).map(b => ({
+                    BookingID: b.BookingID,
+                    Title: b.Title,
+                    BookingDate: b.BookingDate,
+                    BookingStartTime: b.BookingStartTime,
+                    BookingEndTime: b.BookingEndTime,
+                    Room: { RoomName: b.RoomName },
+                    User: { Firstname: b.Firstname, Surname: b.Surname }
+                }));
+            }, 60, forceRefresh);
         } catch (error) {
             console.error("Unexpected error in getting bookings:", error);
             return [];
         }
     }
 
-    static async fetchBookingsWeek(roomID, startDate, endDate) {
+    static async fetchBookingsWeek(roomID, startDate, endDate, forceRefresh = false) {
         const idVal = validateId(roomID, 'Room ID');
         if (!idVal.isValid) {
             console.error('Validation Error (fetchBookingsWeek):', idVal.error);
@@ -683,22 +683,21 @@ export default class FetchDAL {
         }
 
         try {
-            const { data, error } = await supabase.rpc('get_org_bookings_by_room', {
-                p_room_id: parseInt(roomID, 10),
-                p_start_date: startDate,
-                p_end_date: endDate
-            });
-            if (error) throw error;
+            const orgID = await this.loggedInOrgID();
+            const cacheKey = orgID ? `bookings:week:${orgID}:${roomID}:${startDate}:${endDate}` : null;
+            return await cacheFetch(cacheKey, async () => {
+                const { data, error } = await supabase.rpc('get_org_bookings_by_room', {
+                    p_room_id: parseInt(roomID, 10),
+                    p_start_date: startDate,
+                    p_end_date: endDate
+                });
+                if (error) throw error;
 
-            // Map user details into a nested object
-            const formattedData = (data || []).map(b => ({
-                ...b,
-                User: { Firstname: b.Firstname, Surname: b.Surname, UserEmail: b.UserEmail }
-            }));
-
-            console.log(`Secure Week Bookings (Room ${roomID}):`, formattedData);
-            return formattedData;
-
+                return (data || []).map(b => ({
+                    ...b,
+                    User: { Firstname: b.Firstname, Surname: b.Surname, UserEmail: b.UserEmail }
+                }));
+            }, 45, forceRefresh);
         } catch (error) {
             console.error('Fetch Week Bookings Error:', error.message);
             return [];
@@ -740,26 +739,17 @@ export default class FetchDAL {
         return data;
     }
     static async getRooms(forceRefresh = false) {
-        console.log('Getting Rooms', forceRefresh ? '(force refresh)' : '');
-        let orgID = await this.loggedInOrgID();
+        const orgID = await this.loggedInOrgID();
         const cacheKey = orgID ? `rooms:org:${orgID}` : null;
-        
-        if (!forceRefresh && cacheKey) {
-            const cachedRooms = await cacheGet(cacheKey);
-            if (cachedRooms) return cachedRooms;
-        }
 
-        const { data, error } = await supabase.rpc('get_rooms_in_my_org');
-
-        if (error) {
-            console.error('Error fetching rooms:', error.message);
-            return null;
-        }
-
-        if (cacheKey) {
-            await cacheSet(cacheKey, data, 3600);
-        }
-        return data;
+        return cacheFetch(cacheKey, async () => {
+            const { data, error } = await supabase.rpc('get_rooms_in_my_org');
+            if (error) {
+                console.error('Error fetching rooms:', error.message);
+                return null;
+            }
+            return data;
+        }, 300, forceRefresh);
     }
     static async AddNewRoom(title, location, capacity, features, categoryIds) {
         const nameVal = validateRoomName(title);
@@ -926,18 +916,15 @@ export default class FetchDAL {
         }
     }
 
-    static async GetDepartments() {
-        console.log("--- Executing Secure Dept fetch ---");
+    static async GetDepartments(forceRefresh = false) {
         try {
-            const { data, error } = await supabase.rpc('get_departments_in_my_org');
-
-            if (error) {
-                throw error;
-            } 
-            
-            console.log("Fetched Departments securely:", data);
-            return data;
-
+            const orgID = await this.loggedInOrgID();
+            const cacheKey = orgID ? `departments:org:${orgID}` : null;
+            return await cacheFetch(cacheKey, async () => {
+                const { data, error } = await supabase.rpc('get_departments_in_my_org');
+                if (error) throw error;
+                return data || [];
+            }, 300, forceRefresh);
         } catch (error) {
             console.error("Error fetching departments:", error.message);
             return null;

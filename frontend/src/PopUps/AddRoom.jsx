@@ -63,23 +63,22 @@ function AddRoom({ isOpen, onClose, onAdd }) {
     };
 
     return (
-        <div className="fixed inset-0 z-50 flex justify-end overflow-hidden bg-slate-900/40 backdrop-blur-sm">
+        <div className="fixed inset-0 z-50 flex justify-end overflow-hidden bg-text-900/40">
             <div className="absolute inset-0" onClick={handleClose} />
             
-            <div className="relative w-full max-w-md bg-white shadow-2xl animate-in slide-in-from-right duration-300">
+            <div className="relative w-full max-w-md bg-surface-0 animate-in slide-in-from-right duration-300">
                 <div className="flex h-full flex-col">
 
-                    {/* MODIFIED HEADER: Removed navy background, replaced with white and border */}
-                    <div className="px-6 py-5 border-b border-slate-200 bg-white">
+                    <div className="px-6 py-5 border-b border-brand-700 bg-brand-600 text-white">
                         <div className="flex items-start justify-between">
                             <div className="flex flex-col">
-                                <h2 className="text-xl font-extrabold text-slate-900 tracking-tight flex items-center gap-2">
+                                <h2 className="text-xl font-bold text-white tracking-tight flex items-center gap-2">
                                     Add New Room
                                 </h2>
                             </div>
                             <button 
                                 onClick={handleClose} 
-                                className="rounded-xl p-2 text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors"
+                                className="rounded-lg p-1.5 text-brand-200 hover:text-white hover:bg-white/15 transition-colors"
                             >
                                 <X size={20} />
                             </button>
@@ -88,7 +87,7 @@ function AddRoom({ isOpen, onClose, onAdd }) {
 
                     <div className="flex-1 overflow-y-auto p-8 space-y-8">
                         <div className="space-y-2">
-                            <label className="text-xs font-black uppercase tracking-widest text-slate-400 flex items-center gap-2">
+                            <label className="text-xs font-black uppercase tracking-widest text-text-500 flex items-center gap-2">
                                 <Sparkles size={14} /> Room Title
                             </label>
                             <input
@@ -96,13 +95,13 @@ function AddRoom({ isOpen, onClose, onAdd }) {
                                 placeholder="e.g. Innovation Hub"
                                 maxLength={100}
                                 value={formData.name}
-                                className="w-full rounded-xl border-2 border-slate-100 bg-slate-50 p-4 font-bold text-slate-900 focus:border-blue-500 focus:bg-white focus:outline-none transition-all"
+                                className="w-full rounded-xl border-2 border-border-200 bg-surface-50 p-4 font-bold text-text-900 placeholder:text-text-500 focus:border-brand-500 focus:bg-surface-0 focus:outline-none transition-all"
                                 onChange={(e) => setFormData({...formData, name: e.target.value})}
                             />
                         </div>
 
                         <div className="space-y-2">
-                            <label className="text-xs font-black uppercase tracking-widest text-slate-400 flex items-center gap-2">
+                            <label className="text-xs font-black uppercase tracking-widest text-text-500 flex items-center gap-2">
                                 <MapPin size={14} /> Location / Floor
                             </label>
                             <input
@@ -110,18 +109,18 @@ function AddRoom({ isOpen, onClose, onAdd }) {
                                 placeholder="e.g. Level 4, West Wing"
                                 maxLength={100}
                                 value={formData.location}
-                                className="w-full rounded-xl border-2 border-slate-100 bg-slate-50 p-4 font-bold text-slate-900 focus:border-blue-500 focus:bg-white focus:outline-none transition-all"
+                                className="w-full rounded-xl border-2 border-border-200 bg-surface-50 p-4 font-bold text-text-900 placeholder:text-text-500 focus:border-brand-500 focus:bg-surface-0 focus:outline-none transition-all"
                                 onChange={(e) => setFormData({...formData, location: e.target.value})}
                             />
                         </div>
 
                         <div className="space-y-3">
-                            <label className="text-xs font-black uppercase tracking-widest text-slate-400 flex items-center gap-2">
+                            <label className="text-xs font-black uppercase tracking-widest text-text-500 flex items-center gap-2">
                                 <Tag size={14} /> Room Categories
                             </label>
                             <div className="flex flex-wrap gap-2">
                                 {categories.length === 0 ? (
-                                    <span className="text-sm text-slate-400 italic bg-slate-50 p-3 rounded-lg border border-slate-100 w-full">
+                                    <span className="text-sm text-text-500 italic bg-surface-50 p-3 rounded-lg border border-border-200 w-full">
                                         No categories available. Please add some in the Admin panel first.
                                     </span>
                                 ) : (
@@ -137,8 +136,8 @@ function AddRoom({ isOpen, onClose, onAdd }) {
                                                 }}
                                                 className={`px-4 py-2 rounded-xl text-sm font-bold border-2 transition-all ${
                                                     isSelected 
-                                                    ? 'bg-blue-100 border-blue-500 text-blue-700' 
-                                                    : 'bg-slate-50 border-slate-100 text-slate-500 hover:border-slate-300'
+                                                    ? 'bg-brand-50 border-brand-500 text-brand-600' 
+                                                    : 'bg-surface-50 border-border-200 text-text-500 hover:border-border-300'
                                                 }`}
                                             >
                                                 {cat.name}
@@ -150,7 +149,7 @@ function AddRoom({ isOpen, onClose, onAdd }) {
                         </div>
 
                         <div className="space-y-2">
-                            <label className="text-xs font-black uppercase tracking-widest text-slate-400 flex items-center gap-2">
+                            <label className="text-xs font-black uppercase tracking-widest text-text-500 flex items-center gap-2">
                                 <Users size={14} /> Max Capacity (1-1000)
                             </label>
                             <input
@@ -160,36 +159,36 @@ function AddRoom({ isOpen, onClose, onAdd }) {
                                 max="1000"
                                 step="1"
                                 value={formData.capacity}
-                                className="w-full rounded-xl border-2 border-slate-100 bg-slate-50 p-4 font-bold text-slate-900 focus:border-blue-500 focus:bg-white focus:outline-none transition-all"
+                                className="w-full rounded-xl border-2 border-border-200 bg-surface-50 p-4 font-bold text-text-900 placeholder:text-text-500 focus:border-brand-500 focus:bg-surface-0 focus:outline-none transition-all"
                                 onChange={(e) => setFormData({...formData, capacity: e.target.value})}
                             />
                         </div>
 
                         <div className="space-y-2">
-                            <label className="text-xs font-black uppercase tracking-widest text-slate-400">Key Features</label>
+                            <label className="text-xs font-black uppercase tracking-widest text-text-500">Key Features</label>
                             <textarea
                                 rows="3"
                                 placeholder="e.g. 4K Projector, Whiteboard, Video Conferencing..."
                                 maxLength={500}
                                 value={formData.features}
-                                className="w-full rounded-xl border-2 border-slate-100 bg-slate-50 p-4 font-bold text-slate-900 focus:border-blue-500 focus:bg-white focus:outline-none transition-all resize-none"
+                                className="w-full rounded-xl border-2 border-border-200 bg-surface-50 p-4 font-bold text-text-900 placeholder:text-text-500 focus:border-brand-500 focus:bg-surface-0 focus:outline-none transition-all resize-none"
                                 onChange={(e) => setFormData({...formData, features: e.target.value})}
                             />
                         </div>
 
-                        <div className="flex gap-3 rounded-2xl bg-blue-50 p-4 border border-blue-100">
-                            <Info className="text-blue-500 shrink-0" size={20} />
-                            <p className="text-xs text-blue-700 leading-relaxed font-medium">
+                        <div className="flex gap-3 rounded-2xl bg-brand-50 p-4 border border-brand-200">
+                            <Info className="text-brand-500 shrink-0" size={20} />
+                            <p className="text-xs text-brand-700 leading-relaxed font-medium">
                                 New rooms will be available for booking immediately after creation.
                             </p>
                         </div>
                     </div>
 
-                    <div className="border-t border-slate-100 p-6 bg-slate-50">
+                    <div className="border-t border-border-200 p-6 bg-surface-50">
                         <div className="flex gap-3">
                             <button
                                 onClick={handleClose}
-                                className="flex-1 rounded-xl bg-white border border-slate-200 p-4 font-black text-slate-600 hover:bg-slate-100 transition-all"
+                                className="flex-1 rounded-xl bg-surface-0 border border-border-300 p-4 font-black text-text-700 hover:bg-surface-100 transition-all"
                             >
                                 Cancel
                             </button>
@@ -244,7 +243,7 @@ function AddRoom({ isOpen, onClose, onAdd }) {
                                     }
                                     resetForm();
                                 }}
-                                className="flex-[2] rounded-xl bg-blue-600 p-4 font-black text-white shadow-lg shadow-blue-200 hover:bg-blue-700 active:scale-95 transition-all flex items-center justify-center gap-2"
+                                className="flex-[2] rounded-xl bg-brand-600 p-4 font-black text-white hover:bg-brand-700 active:scale-95 transition-all flex items-center justify-center gap-2"
                             >
                                 <Plus size={20} strokeWidth={3} /> Create Room
                             </button>
